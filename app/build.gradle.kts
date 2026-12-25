@@ -22,8 +22,8 @@ android {
         applicationId = "com.miao.appmcp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "1.5.5"
+        versionCode = 23
+        versionName = "1.6.0"
     }
 
     signingConfigs {
@@ -59,6 +59,10 @@ android {
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+        jniLibs {
+            // 让 libcloudflared.so 在安装时解压到 nativeLibraryDir（可执行），供 ProcessBuilder 启动
+            useLegacyPackaging = true
         }
     }
     lint {

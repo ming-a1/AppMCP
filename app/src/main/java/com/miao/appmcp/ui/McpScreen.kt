@@ -30,6 +30,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -37,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.miao.appmcp.R
 import com.miao.appmcp.service.McpService
 import com.miao.appmcp.service.ServerBus
+import com.miao.appmcp.tunnel.TunnelManager
 
 /** MCP 服务控制页（二维码接入 + 8 个工具说明 + 双语）。 */
 @Composable
@@ -64,6 +67,7 @@ fun McpScreen(vm: AppListViewModel) {
     val context = LocalContext.current
     val en = LocalEnglish.current
     val state by ServerBus.state.collectAsState()
+    val tunnel by TunnelManager.state.collectAsState()
     var port by remember { mutableStateOf(McpService.DEFAULT_PORT.toString()) }
     var token by remember { mutableStateOf("") }
     var showQr by remember { mutableStateOf(false) }
@@ -84,6 +88,7 @@ fun McpScreen(vm: AppListViewModel) {
     val base = if (ip != null) "http://$ip:${state.port}" else null
     val hostPlaceholder = if (en) "http://PHONE_IP:8765" else "http://手机IP:8765"
     val tokenSuffix = if (token.isNotBlank()) "?token=$token" else ""
+    val configBase = tunnel.url ?: base ?: hostPlaceholder
 
     Column(
         Modifier
@@ -243,6 +248,72 @@ fun McpScreen(vm: AppListViewModel) {
             UrlCard(tr("健康检查", "Health check"), "$base/health")
         }
 
+        // ---- 临时公网隧道
+        Card(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(
+                        painterResource(R.drawable.ic_public),
+                        null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            tr("临时公网隧道", "Temporary public tunnel"),
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            tr("Cloudflare Quick Tunnel · 关闭后地址失效", "Cloudflare Quick Tunnel · URL expires when off"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = tunnel.starting || tunnel.running,
+                        onCheckedChange = { on ->
+                            if (on) TunnelManager.start(context, state.port) else TunnelManager.stop()
+                        },
+                        enabled = state.running && TunnelManager.isSupported(),
+                    )
+                }
+                if (!TunnelManager.isSupported()) {
+                    Text(
+                        tr("当前设备架构不支持内置隧道（仅 arm64）", "This device ABI is not supported (arm64 only)"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                } else if (!state.running) {
+                    Text(
+                        tr("先启动服务器，再打开此开关生成公网地址", "Start the server first, then turn this on"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (tunnel.starting) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Spacer(Modifier.width(8.dp))
+                        Text(tr("正在创建临时隧道…", "Creating tunnel…"), style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                tunnel.error?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
+                tunnel.url?.let { pub ->
+                    UrlCard(tr("公网 MCP 地址（临时）", "Public MCP URL (temporary)"), "$pub/mcp$tokenSuffix")
+                    UrlCard(tr("公网 SSE 地址（临时）", "Public SSE URL (temporary)"), "$pub/sse$tokenSuffix")
+                }
+            }
+        }
+
         // ---- 接入配置示例
         SectionTitle(tr("接入配置示例", "Client config examples"))
         CodeCard(
@@ -251,7 +322,7 @@ fun McpScreen(vm: AppListViewModel) {
 {
   "mcpServers": {
     "android-apps": {
-      "url": "${base ?: hostPlaceholder}/mcp$tokenSuffix"
+      "url": "${configBase}/mcp$tokenSuffix"
     }
   }
 }
@@ -263,7 +334,7 @@ fun McpScreen(vm: AppListViewModel) {
 {
   "mcpServers": {
     "android-apps": {
-      "url": "${base ?: hostPlaceholder}/sse$tokenSuffix"
+      "url": "${configBase}/sse$tokenSuffix"
     }
   }
 }
@@ -296,8 +367,9 @@ fun McpScreen(vm: AppListViewModel) {
     }
 
     // ---- 二维码弹窗
-    if (showQr && base != null) {
-        val qrUrl = if (token.isNotBlank()) "$base/mcp?token=$token" else "$base/mcp"
+    val publicBase = tunnel.url ?: base
+    if (showQr && publicBase != null) {
+        val qrUrl = "$publicBase/mcp$tokenSuffix"
         val qr = remember(qrUrl) { com.miao.appmcp.util.QrCode.generate(qrUrl, 600) }
         AlertDialog(
             onDismissRequest = { showQr = false },
