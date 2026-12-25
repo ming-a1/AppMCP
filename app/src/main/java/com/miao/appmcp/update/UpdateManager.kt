@@ -127,12 +127,10 @@ object UpdateManager {
     /** 启动/回到前台时调用：自动检查更新（每天最多一次）；开启自动下载时静默下载。 */
     fun autoCheckIfDue(context: Context) {
         val ctx = context.applicationContext
-        val settings = com.miao.appmcp.util.AppSettings.state.value
-        if (!settings.autoCheckUpdate) return
         val last = com.miao.appmcp.util.AppSettings.lastAutoCheck(ctx)
         if (System.currentTimeMillis() - last < 24 * 3600 * 1000L) return
         com.miao.appmcp.util.AppSettings.markAutoChecked(ctx)
-        checkForUpdate(ctx, autoDownload = settings.autoDownloadUpdate)
+        checkForUpdate(ctx, autoDownload = false)
     }
 
     private data class ReleaseInfo(

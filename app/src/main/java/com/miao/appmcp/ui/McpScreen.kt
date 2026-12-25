@@ -146,6 +146,7 @@ fun McpScreen(vm: AppListViewModel) {
                         )
                     }
                     OutlinedButton(
+                        shape = SquareCornerShape,
                         onClick = { showQr = true },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -187,6 +188,7 @@ fun McpScreen(vm: AppListViewModel) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
+                shape = SquareCornerShape,
                 onClick = {
                     val needsNotif = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                         context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -202,6 +204,7 @@ fun McpScreen(vm: AppListViewModel) {
                 modifier = Modifier.weight(1f),
             ) { Text(tr("启动服务器", "Start server")) }
             OutlinedButton(
+                shape = SquareCornerShape,
                 onClick = { McpService.stop(context) },
                 enabled = state.running,
                 modifier = Modifier.weight(1f),
@@ -225,7 +228,7 @@ fun McpScreen(vm: AppListViewModel) {
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                     }
-                    TextButton(onClick = {
+                    TextButton(shape = SquareCornerShape, onClick = {
                         runCatching {
                             context.startActivity(
                                 Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
@@ -330,13 +333,13 @@ fun McpScreen(vm: AppListViewModel) {
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
+                TextButton(shape = SquareCornerShape, onClick = {
                     val cm = context.getSystemService(ClipboardManager::class.java)
                     cm.setPrimaryClip(ClipData.newPlainText("mcp-url", qrUrl))
                 }) { Text(tr("复制链接", "Copy link")) }
             },
             dismissButton = {
-                TextButton(onClick = { showQr = false }) { Text(tr("关闭", "Close")) }
+                TextButton(shape = SquareCornerShape, onClick = { showQr = false }) { Text(tr("关闭", "Close")) }
             },
         )
     }

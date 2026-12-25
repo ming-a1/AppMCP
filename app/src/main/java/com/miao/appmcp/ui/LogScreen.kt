@@ -247,6 +247,7 @@ fun LogScreen() {
                 )
             }
             TextButton(
+                shape = SquareCornerShape,
                 onClick = { LogStore.clear() },
                 enabled = logs.isNotEmpty(),
             ) {
@@ -359,7 +360,7 @@ fun LogScreen() {
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
                 )
-                TextButton(onClick = {
+                TextButton(shape = SquareCornerShape, onClick = {
                     category = "all"
                     timeRange = "all"
                     onlyErrors = false
@@ -461,6 +462,7 @@ private fun LogFilterDialog(
                 ) {
                     CATEGORY_KEYS.forEach { key ->
                         FilterChip(
+                            shape = SquareCornerShape,
                             selected = category == key,
                             onClick = { onCategory(key) },
                             label = { Text(categoryLabelText(key, en)) },
@@ -478,6 +480,7 @@ private fun LogFilterDialog(
                 ) {
                     TIME_KEYS.forEach { key ->
                         FilterChip(
+                            shape = SquareCornerShape,
                             selected = timeRange == key,
                             onClick = { onTime(key) },
                             label = { Text(timeLabelText(key, en)) },
@@ -495,10 +498,10 @@ private fun LogFilterDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text(tr("完成", "Done")) }
+            TextButton(shape = SquareCornerShape, onClick = onDismiss) { Text(tr("完成", "Done")) }
         },
         dismissButton = {
-            TextButton(onClick = onReset) { Text(tr("重置", "Reset")) }
+            TextButton(shape = SquareCornerShape, onClick = onReset) { Text(tr("重置", "Reset")) }
         },
     )
 }
@@ -615,10 +618,10 @@ private fun LogDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onCopy) { Text(tr("复制", "Copy")) }
+            TextButton(shape = SquareCornerShape, onClick = onCopy) { Text(tr("复制", "Copy")) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(tr("关闭", "Close")) }
+            TextButton(shape = SquareCornerShape, onClick = onDismiss) { Text(tr("关闭", "Close")) }
         },
     )
 }

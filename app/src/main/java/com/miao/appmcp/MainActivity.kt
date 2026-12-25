@@ -20,7 +20,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -36,7 +35,6 @@ import com.miao.appmcp.ui.LogScreen
 import com.miao.appmcp.ui.McpScreen
 import com.miao.appmcp.ui.tr
 import com.miao.appmcp.update.UpdateManager
-import com.miao.appmcp.util.AppSettings
 import com.miao.appmcp.util.LogStore
 import com.miao.appmcp.util.Perms
 import java.util.Locale
@@ -110,21 +108,15 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        AppSettings.init(applicationContext)
         LogStore.init(applicationContext)
         // Android 13+ 需要通知权限才能显示前台服务通知
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         setContent {
-            val settings by AppSettings.state.collectAsState()
-            val english = when (settings.language) {
-                "en" -> true
-                "zh" -> false
-                else -> !Locale.getDefault().language.startsWith("zh")
-            }
+            val english = !Locale.getDefault().language.startsWith("zh")
             CompositionLocalProvider(LocalEnglish provides english) {
-                AppTheme(settings) {
+                AppTheme {
                     AppRoot(vm)
                 }
             }

@@ -117,7 +117,7 @@ fun AppListScreen(vm: AppListViewModel) {
                             color = MaterialTheme.colorScheme.onErrorContainer,
                         )
                     }
-                    TextButton(onClick = { Perms.openInstalledAppsSettings(context) }) {
+                    TextButton(shape = SquareCornerShape, onClick = { Perms.openInstalledAppsSettings(context) }) {
                         Text(tr("去开启", "Enable"))
                     }
                 }
@@ -145,7 +145,7 @@ fun AppListScreen(vm: AppListViewModel) {
                             color = MaterialTheme.colorScheme.onTertiaryContainer,
                         )
                     }
-                    TextButton(onClick = {
+                    TextButton(shape = SquareCornerShape, onClick = {
                         runCatching { context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
                     }) { Text(tr("去开启", "Enable")) }
                 }
@@ -163,6 +163,7 @@ fun AppListScreen(vm: AppListViewModel) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 AppFilter.entries.forEach { f ->
                     FilterChip(
+                        shape = SquareCornerShape,
                         selected = filter == f,
                         onClick = { vm.filter.value = f },
                         label = {
@@ -486,6 +487,7 @@ private fun AppDetailDialog(app: AppInfo, vm: AppListViewModel, onDismiss: () ->
                                 }
                                 if (sorted.size > 6) {
                                     TextButton(
+                                        shape = SquareCornerShape,
                                         onClick = { permsExpanded = !permsExpanded },
                                         modifier = Modifier.align(Alignment.CenterHorizontally),
                                     ) {
@@ -510,10 +512,12 @@ private fun AppDetailDialog(app: AppInfo, vm: AppListViewModel, onDismiss: () ->
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         OutlinedButton(
+                            shape = SquareCornerShape,
                             onClick = { openSettings() },
                             modifier = Modifier.weight(1f),
                         ) { Text(tr("系统设置", "Settings")) }
                         OutlinedButton(
+                            shape = SquareCornerShape,
                             onClick = {
                                 if (!exporting) {
                                     exporting = true
@@ -546,6 +550,7 @@ private fun AppDetailDialog(app: AppInfo, vm: AppListViewModel, onDismiss: () ->
                             modifier = Modifier.weight(1f),
                         ) { Text(if (exporting) tr("导出中…", "Exporting…") else tr("导出 APK", "Export APK")) }
                         OutlinedButton(
+                            shape = SquareCornerShape,
                             onClick = { uninstall() },
                             modifier = Modifier.weight(1f),
                             colors = ButtonDefaults.outlinedButtonColors(
