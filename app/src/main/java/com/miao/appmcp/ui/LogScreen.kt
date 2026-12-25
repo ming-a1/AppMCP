@@ -36,8 +36,6 @@ import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -275,11 +273,12 @@ fun LogScreen() {
                 shape = RoundedCornerShape(12.dp),
             )
             IconButton(onClick = { showFilter = true }) {
-                BadgedBox(
-                    badge = { if (filterCount > 0) Badge { Text("$filterCount") } },
-                ) {
-                    Icon(Icons.Default.Tune, tr("筛选", "Filter"))
-                }
+                Icon(
+                    Icons.Default.Tune,
+                    tr("筛选", "Filter"),
+                    tint = if (filterCount > 0) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             IconButton(
                 onClick = {
@@ -306,7 +305,7 @@ fun LogScreen() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    tri(en, "筛选：", "Filter: ") + activeSummary,
+                    tri(en, "筛选（$filterCount）：", "Filters ($filterCount): ") + activeSummary,
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f),
