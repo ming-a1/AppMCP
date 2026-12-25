@@ -39,7 +39,6 @@ import com.miao.appmcp.ui.AppTheme
 import com.miao.appmcp.ui.LocalEnglish
 import com.miao.appmcp.ui.LogScreen
 import com.miao.appmcp.ui.McpScreen
-import com.miao.appmcp.ui.OnboardingScreen
 import com.miao.appmcp.ui.tr
 import com.miao.appmcp.update.UpdateManager
 import com.miao.appmcp.util.AppSettings
@@ -83,9 +82,7 @@ class MainActivity : ComponentActivity() {
             vm.refresh()
         }
         // 自动检查更新（每天最多一次，可在设置页开关）
-        if (AppSettings.state.value.onboardingDone) {
-            UpdateManager.autoCheckIfDue(this)
-        }
+        UpdateManager.autoCheckIfDue(this)
         // 1) 先申请「获取应用列表」运行时权限（部分国产 ROM 有，标准 Android 会直接跳过）
         if (!Perms.hasInstalledAppsAccess(this) && !requestedInstalledApps) {
             requestedInstalledApps = true
@@ -133,11 +130,7 @@ class MainActivity : ComponentActivity() {
             }
             CompositionLocalProvider(LocalEnglish provides english) {
                 AppTheme(settings) {
-                    if (!settings.onboardingDone) {
-                        OnboardingScreen(onDone = { AppSettings.set { it.copy(onboardingDone = true) } })
-                    } else {
-                        AppRoot(vm)
-                    }
+                    AppRoot(vm)
                 }
             }
         }

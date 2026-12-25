@@ -10,7 +10,6 @@ data class SettingsState(
     val language: String = "system",    // system / zh / en
     val autoCheckUpdate: Boolean = true,
     val autoDownloadUpdate: Boolean = false,
-    val onboardingDone: Boolean = false,
 )
 
 /** 应用设置：SharedPreferences + StateFlow，供界面观察。 */
@@ -33,7 +32,6 @@ object AppSettings {
             language = p.getString("language", "system") ?: "system",
             autoCheckUpdate = p.getBoolean("auto_check_update", true),
             autoDownloadUpdate = p.getBoolean("auto_download_update", false),
-            onboardingDone = p.getBoolean("onboarding_done", false),
         )
     }
 
@@ -47,7 +45,6 @@ object AppSettings {
             putString("language", newState.language)
             putBoolean("auto_check_update", newState.autoCheckUpdate)
             putBoolean("auto_download_update", newState.autoDownloadUpdate)
-            putBoolean("onboarding_done", newState.onboardingDone)
         }.apply()
     }
 

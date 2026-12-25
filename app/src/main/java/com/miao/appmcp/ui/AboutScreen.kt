@@ -27,8 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -52,7 +52,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.miao.appmcp.R
@@ -61,10 +60,11 @@ import com.miao.appmcp.update.UpdateManager
 import com.miao.appmcp.util.AppSettings
 
 /**
- * 关于与设置（合并页）：
- *  - 应用信息 / 应用内更新（检查 · 下载到公共下载文件夹 · 进度 · 安装）
- *  - 外观（深色模式 / Material You 动态取色）、语言（跟随系统/简体中文/English）
- *  - 更新设置（自动检查 / 静默下载）、引导（重新查看）、功能说明、GitHub 仓库
+ * 关于与设置（合并页，紧凑排版）：
+ *  1. 应用信息（紧凑一行卡片）
+ *  2. 应用更新（检查 / 下载进度 / 安装 + 自动检查 / 静默下载开关）
+ *  3. 设置（主题模式 / 动态取色 / 语言）
+ *  4. GitHub 仓库
  */
 @Composable
 fun AboutScreen() {
@@ -118,39 +118,40 @@ fun AboutScreen() {
             fontWeight = FontWeight.SemiBold,
         )
 
-        // ---------------- 应用信息
+        // ---------------- 应用信息（紧凑卡片）
         Card(Modifier.fillMaxWidth()) {
-            Column(
+            Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
                 Image(
                     painter = painterResource(R.drawable.about_icon),
                     contentDescription = "AppMCP icon",
                     modifier = Modifier
-                        .size(84.dp)
-                        .clip(RoundedCornerShape(22.dp)),
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(14.dp)),
                 )
-                Text(
-                    "AppMCP",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    if (en) "Version $versionName (versionCode $versionCode)"
-                    else "版本 $versionName (versionCode $versionCode)",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Text(
-                    tr("Android 应用清单 + 内置 MCP 服务器", "Android app inventory + built-in MCP server"),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        "AppMCP",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        if (en) "Version $versionName (versionCode $versionCode)"
+                        else "版本 $versionName (versionCode $versionCode)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Text(
+                        tr("Android 应用清单 + 内置 MCP 服务器", "Android app inventory + built-in MCP server"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         }
 
@@ -333,27 +334,18 @@ fun AboutScreen() {
                     }
                 }
 
-                Text(
-                    tr(
-                        "更新包会下载到公共「下载」文件夹（Download/），下载完成后自动调起安装。",
-                        "Updates are saved to the public Downloads folder (Download/) and the installer opens automatically.",
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-
                 // 自动更新设置
                 HorizontalDivider()
                 SwitchRow(
                     title = tr("自动检查更新", "Auto check for updates"),
-                    desc = tr("每次打开应用时检查（每天最多一次）", "Check on app launch (at most once a day)"),
+                    desc = tr("打开应用时检查（每天最多一次）", "Check on app launch (at most once a day)"),
                     checked = settings.autoCheckUpdate,
                     enabled = true,
                 ) { checked -> AppSettings.set { it.copy(autoCheckUpdate = checked) } }
                 SwitchRow(
                     title = tr("静默下载更新", "Auto download updates"),
                     desc = tr(
-                        "发现新版本后自动下载到公共下载文件夹（需已允许安装未知应用）",
+                        "发现新版本后自动下载到公共下载文件夹（需允许安装未知应用）",
                         "Download new versions automatically to public Downloads (needs install permission)",
                     ),
                     checked = settings.autoDownloadUpdate,
@@ -362,7 +354,7 @@ fun AboutScreen() {
             }
         }
 
-        // ---------------- 外观
+        // ---------------- 设置（外观 + 语言，一张卡片）
         Card(Modifier.fillMaxWidth()) {
             Column(
                 Modifier
@@ -370,7 +362,9 @@ fun AboutScreen() {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                SectionText(tr("外观", "Appearance"))
+                SectionText(tr("设置", "Settings"))
+
+                // 主题模式
                 Text(tr("主题模式", "Theme mode"), style = MaterialTheme.typography.bodyMedium)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
@@ -380,6 +374,10 @@ fun AboutScreen() {
                     ThemeChip("light", tr("浅色", "Light"), settings.themeMode)
                     ThemeChip("dark", tr("深色", "Dark"), settings.themeMode)
                 }
+
+                HorizontalDivider()
+
+                // 动态取色
                 SwitchRow(
                     title = tr("动态取色（Material You）", "Dynamic color (Material You)"),
                     desc = if (sdkAtLeast12) tr("跟随壁纸取色（Android 12+）", "Colors from wallpaper (Android 12+)")
@@ -387,18 +385,11 @@ fun AboutScreen() {
                     checked = settings.dynamicColor && sdkAtLeast12,
                     enabled = sdkAtLeast12,
                 ) { checked -> AppSettings.set { it.copy(dynamicColor = checked) } }
-            }
-        }
 
-        // ---------------- 语言
-        Card(Modifier.fillMaxWidth()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SectionText(tr("语言", "Language"))
+                HorizontalDivider()
+
+                // 语言
+                Text(tr("语言", "Language"), style = MaterialTheme.typography.bodyMedium)
                 Row(
                     Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -410,50 +401,7 @@ fun AboutScreen() {
             }
         }
 
-        // ---------------- 引导
-        Card(Modifier.fillMaxWidth()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                SectionText(tr("引导", "Onboarding"))
-                OutlinedButton(
-                    onClick = { AppSettings.set { it.copy(onboardingDone = false) } },
-                    modifier = Modifier.fillMaxWidth(),
-                ) { Text(tr("重新查看首次启动引导", "Show onboarding again")) }
-            }
-        }
-
-        // ---------------- 功能说明
-        Card(Modifier.fillMaxWidth()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                FeatureRow(
-                    tr("应用列表", "App list"),
-                    tr("查看设备上的应用、版本与完整大小，支持搜索 / 过滤 / 排序，点开可看详情", "View installed apps, versions and full size; search / filter / sort; tap for details"),
-                )
-                FeatureRow(
-                    tr("MCP 服务器", "MCP server"),
-                    tr("Streamable HTTP + SSE 双传输，可选令牌鉴权，局域网供 AI 客户端调用", "Streamable HTTP + SSE dual transport, optional token auth, LAN access for AI clients"),
-                )
-                FeatureRow(
-                    tr("操作日志", "Logs"),
-                    tr("记录 MCP 调用 / 连接 / 服务状态 / 扫描，支持筛选、搜索与导出", "MCP calls / connections / service / scans; filter, search and export"),
-                )
-                FeatureRow(
-                    tr("应用内更新", "In-app update"),
-                    tr("检查 GitHub Release 最新版本，下载到公共下载文件夹（带进度）并安装", "Check the latest GitHub Release, download to public Downloads (with progress) and install"),
-                )
-            }
-        }
-
-        // ---------------- 仓库链接
+        // ---------------- GitHub 仓库
         Card(Modifier.fillMaxWidth()) {
             Row(
                 Modifier
@@ -471,8 +419,6 @@ fun AboutScreen() {
                     .padding(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(Icons.Default.OpenInNew, null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
                         tr("GitHub 仓库", "GitHub repository"),
@@ -485,6 +431,11 @@ fun AboutScreen() {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Icon(
+                    Icons.Default.ChevronRight,
+                    null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
 
@@ -505,18 +456,6 @@ private fun SectionText(text: String) {
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.primary,
     )
-}
-
-@Composable
-private fun FeatureRow(title: String, desc: String) {
-    Column {
-        Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-        Text(
-            desc,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
 }
 
 @Composable
