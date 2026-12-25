@@ -307,6 +307,9 @@ fun McpScreen(vm: AppListViewModel) {
                 tunnel.error?.let {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
+                tunnel.message?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 tunnel.url?.let { pub ->
                     UrlCard(tr("公网 MCP 地址（临时）", "Public MCP URL (temporary)"), "$pub/mcp$tokenSuffix")
                     UrlCard(tr("公网 SSE 地址（临时）", "Public SSE URL (temporary)"), "$pub/sse$tokenSuffix")
