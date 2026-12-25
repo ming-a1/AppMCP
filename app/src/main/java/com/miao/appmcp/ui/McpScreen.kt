@@ -3,6 +3,13 @@ package com.miao.appmcp.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.NotificationManagerCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +67,18 @@ fun McpScreen(vm: AppListViewModel) {
     var port by remember { mutableStateOf(McpService.DEFAULT_PORT.toString()) }
     var token by remember { mutableStateOf("") }
     var showQr by remember { mutableStateOf(false) }
+    var pendingStart by remember { mutableStateOf(false) }
+
+    val notifPermission = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { _ ->
+        if (pendingStart) {
+            pendingStart = false
+            McpService.start(context, port.toIntOrNull() ?: McpService.DEFAULT_PORT, token)
+            vm.refresh()
+        }
+    }
+    val notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
 
     val ip = state.lanIp
     val base = if (ip != null) "http://$ip:${state.port}" else null
@@ -166,8 +185,15 @@ fun McpScreen(vm: AppListViewModel) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
-                    McpService.start(context, port.toIntOrNull() ?: McpService.DEFAULT_PORT, token)
-                    vm.refresh()
+                    val needsNotif = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    if (needsNotif) {
+                        pendingStart = true
+                        notifPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        McpService.start(context, port.toIntOrNull() ?: McpService.DEFAULT_PORT, token)
+                        vm.refresh()
+                    }
                 },
                 enabled = !state.running,
                 modifier = Modifier.weight(1f),
@@ -180,6 +206,33 @@ fun McpScreen(vm: AppListViewModel) {
                     contentColor = MaterialTheme.colorScheme.error,
                 ),
             ) { Text(tr("停止", "Stop")) }
+        }
+
+        // 通知权限未开提示
+        if (!notificationsEnabled) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            tr("通知权限未开启，状态栏不会显示服务器横幅", "Notifications are disabled — the status bar banner will not show"),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer,
+                        )
+                    }
+                    TextButton(onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    }) { Text(tr("去开启", "Enable")) }
+                }
+            }
         }
 
         // ---- 连接地址

@@ -117,7 +117,7 @@ class McpService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_LOW),
+                NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_HIGH),
             )
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -145,12 +145,17 @@ class McpService : Service() {
             .setContentText(getString(R.string.notif_text, "http://$ip:$port/mcp"))
             .setContentIntent(tapIntent)
             .setOngoing(true)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setOnlyAlertOnce(true)
             .build()
     }
 
     companion object {
         const val DEFAULT_PORT = 8765
-        const val CHANNEL_ID = "mcp_server"
+        // v2：渠道重要性升级为 HIGH（旧的 LOW 渠道无法修改重要性，换新 id 生效）
+        const val CHANNEL_ID = "mcp_server_v2"
         const val NOTIFY_ID = 1001
         const val ACTION_STOP = "com.miao.appmcp.STOP"
         const val EXTRA_PORT = "port"
