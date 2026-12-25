@@ -80,7 +80,21 @@ object TunnelManager {
         _state.value = TunnelState(starting = true)
         watchJob?.cancel()
         watchJob = scope.launch {
-            var lastOutput = ""
+            val tail = ArrayDeque<String>()
+            fun remember(line: String) {
+                if (line.isNotBlank()) {
+                    if (tail.size >= 4) tail.removeFirst()
+                    tail.add(line)
+                }
+            }
+            // Android 上子进程可能拿不到环境变量，改用私有文件传 token（0600，不在进程列表暴露）
+            val tokenFile = File(ctx.filesDir, "tunnel_token.txt")
+            runCatching {
+                tokenFile.writeText(token)
+                tokenFile.setReadable(true, true)
+                tokenFile.setWritable(false, false)
+                tokenFile.setExecutable(false, false)
+            }
             for (attempt in 1..MAX_ATTEMPTS) {
                 if (!coroutineContext.isActive) return@launch
                 var proc: Process? = null
@@ -94,11 +108,12 @@ object TunnelManager {
                         "--no-autoupdate",
                         "--edge-ip-version", "4",
                         "run",
+                        "--token-file", tokenFile.absolutePath,
                     )
                     pb.environment().apply {
                         put("HOME", ctx.filesDir.absolutePath)
                         put("TMPDIR", ctx.cacheDir.absolutePath)
-                        // 用环境变量传 token，避免出现在 ps 进程列表里
+                        // 保留环境变量兜底
                         put("TUNNEL_TOKEN", token)
                     }
                     pb.redirectErrorStream(true)
@@ -122,7 +137,7 @@ object TunnelManager {
                     // 等待注册成功（或超时 / 进程退出）
                     withTimeoutOrNull(CONNECT_TIMEOUT_MS) {
                         for (line in lines) {
-                            if (line.isNotBlank()) lastOutput = line
+                            remember(line)
                             if (line.contains("Registered tunnel connection")) {
                                 connected = true
                                 break
@@ -142,7 +157,7 @@ object TunnelManager {
                         LogStore.add("连接", "固定域名隧道已开启", "https://$FIXED_HOST")
                         // 持续消费输出，直到进程退出（隧道断开）
                         for (line in lines) {
-                            if (line.isNotBlank()) lastOutput = line
+                            remember(line)
                         }
                         exitCode = runCatching {
                             p.waitFor(1, TimeUnit.SECONDS)
@@ -156,7 +171,7 @@ object TunnelManager {
                                     starting = false,
                                     url = null,
                                     message = null,
-                                    error = "固定域名隧道已断开（code=$exitCode）${lastOutput.take(100)}",
+                                    error = "固定域名隧道已断开（code=$exitCode）${tail.lastOrNull().orEmpty().take(100)}",
                                 )
                             }
                         }
@@ -170,7 +185,7 @@ object TunnelManager {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    lastOutput = e.message ?: "启动失败"
+                    remember(e.message ?: "启动失败")
                 } finally {
                     runCatching { proc?.destroy() }
                     process = null
@@ -179,7 +194,7 @@ object TunnelManager {
 
                 LogStore.add(
                     "连接", "固定域名隧道尝试 $attempt/$MAX_ATTEMPTS 失败",
-                    "code=$exitCode · ${lastOutput.take(300)}",
+                    "code=$exitCode · ${tail.joinToString(" | ").take(350)}",
                     error = true,
                 )
                 if (attempt < MAX_ATTEMPTS) {
@@ -187,7 +202,7 @@ object TunnelManager {
                         it.copy(
                             starting = true,
                             running = false,
-                            message = "第 $attempt 次失败（${lastOutput.take(80)}），3 秒后重试…",
+                            message = "第 $attempt 次失败（${tail.lastOrNull().orEmpty().take(100)}），3 秒后重试…",
                         )
                     }
                     delay(RETRY_DELAY_MS)
@@ -199,7 +214,7 @@ object TunnelManager {
                         starting = false,
                         running = false,
                         message = null,
-                        error = "固定域名隧道启动失败（已重试 $MAX_ATTEMPTS 次）：${lastOutput.take(200)}",
+                        error = "固定域名隧道启动失败（已重试 $MAX_ATTEMPTS 次）：${tail.joinToString(" | ").take(300)}",
                     )
                 }
             }
