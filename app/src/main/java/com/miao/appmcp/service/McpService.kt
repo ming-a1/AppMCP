@@ -138,12 +138,31 @@ class McpService : Service() {
             Intent(this, MainActivity::class.java),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        val stopIntent = PendingIntent.getService(
+            this, 1,
+            Intent(this, McpService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
         val ip = ServerBus.state.value.lanIp ?: Net.lanIp() ?: "…"
+        val url = "http://$ip:$port/mcp"
+        val en = !java.util.Locale.getDefault().language.startsWith("zh")
+        val hasToken = ServerBus.state.value.token.isNotBlank()
+        val expanded = buildString {
+            if (en) {
+                append("AI apps can connect via:\n").append(url)
+                if (hasToken) append("\nToken auth is enabled")
+            } else {
+                append("AI 软件可通过该地址连接本机：\n").append(url)
+                if (hasToken) append("\n已开启令牌鉴权")
+            }
+        }
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
-            .setContentTitle(getString(R.string.notif_title))
-            .setContentText(getString(R.string.notif_text, "http://$ip:$port/mcp"))
+            .setSmallIcon(R.drawable.ic_dns)
+            .setContentTitle(if (en) "MCP server running" else getString(R.string.notif_title))
+            .setContentText(url)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(expanded))
             .setContentIntent(tapIntent)
+            .addAction(R.drawable.ic_stop, if (en) "Stop" else "停止", stopIntent)
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)

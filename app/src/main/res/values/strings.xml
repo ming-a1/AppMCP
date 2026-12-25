@@ -2,5 +2,4 @@
     <string name="app_name">AppMCP</string>
     <string name="notif_channel_name">MCP 服务</string>
     <string name="notif_title">MCP 服务器运行中</string>
-    <string name="notif_text">AI 软件可通过 %1$s 连接本机</string>
 </resources>
