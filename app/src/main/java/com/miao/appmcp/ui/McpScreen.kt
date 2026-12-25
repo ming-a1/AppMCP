@@ -311,6 +311,13 @@ fun McpScreen(vm: AppListViewModel) {
                     Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 tunnel.url?.let { pub ->
+                    tunnel.provider?.let { provider ->
+                        Text(
+                            tr("来源：$provider", "Provider: $provider"),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     UrlCard(tr("公网 MCP 地址（临时）", "Public MCP URL (temporary)"), "$pub/mcp$tokenSuffix")
                     UrlCard(tr("公网 SSE 地址（临时）", "Public SSE URL (temporary)"), "$pub/sse$tokenSuffix")
                 }

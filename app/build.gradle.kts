@@ -22,8 +22,8 @@ android {
         applicationId = "com.miao.appmcp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 25
-        versionName = "1.6.2"
+        versionCode = 26
+        versionName = "1.6.3"
     }
 
     signingConfigs {
@@ -93,6 +93,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.3")
     // 二维码（本地生成）
     implementation("com.google.zxing:core:3.5.3")
+    // SSH 反向隧道（localhost.run / serveo 回退）
+    implementation("com.github.mwiede:jsch:2.28.10")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 
