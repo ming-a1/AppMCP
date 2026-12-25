@@ -93,7 +93,7 @@ class McpServer(
         routing {
             get("/health") {
                 call.respondText(
-                    "AppMCP MCP server OK | port=$port | tools=app_list,app_detail,app_search,storage_overview",
+                    "AppMCP MCP server OK | port=$port | tools=9",
                     ContentType.Text.Plain,
                 )
             }

@@ -79,6 +79,41 @@ class AppRepository(private val context: Context) {
 
     private class AppUsage(var apk: Long = 0, var data: Long = 0, var cache: Long = 0)
 
+    /** 申请的全部权限及是否危险权限。 */
+    fun permissionsOf(packageName: String): List<Pair<String, Boolean>> {
+        val pm = context.packageManager
+        val pkg = runCatching { pm.getPackageInfo(packageName, PackageManager.GET_PERMISSIONS) }.getOrNull()
+            ?: return emptyList()
+        val requested = pkg.requestedPermissions ?: return emptyList()
+        return requested.map { name ->
+            val dangerous = runCatching {
+                val info = pm.getPermissionInfo(name, 0)
+                (info.protectionLevel and android.content.pm.PermissionInfo.PROTECTION_DANGEROUS) != 0
+            }.getOrDefault(false)
+            name to dangerous
+        }
+    }
+
+    /** 签名证书 SHA-256（十六进制）。 */
+    fun signatureSha256(packageName: String): String {
+        val pm = context.packageManager
+        val bytes: ByteArray? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val pkg = runCatching { pm.getPackageInfo(packageName, PackageManager.GET_SIGNING_CERTIFICATES) }.getOrNull()
+            val sigs = pkg?.signingInfo?.let { si ->
+                if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+            }
+            sigs?.firstOrNull()?.toByteArray()
+        } else {
+            @Suppress("DEPRECATION")
+            val pkg = runCatching { pm.getPackageInfo(packageName, PackageManager.GET_SIGNATURES) }.getOrNull()
+            @Suppress("DEPRECATION")
+            pkg?.signatures?.firstOrNull()?.toByteArray()
+        }
+        if (bytes == null) return ""
+        return java.security.MessageDigest.getInstance("SHA-256").digest(bytes)
+            .joinToString("") { "%02x".format(it) }
+    }
+
     private fun computeUsage(app: ApplicationInfo): AppUsage {
         // 1) 首选 StorageStatsManager：需要「使用情况访问」权限才能查其它应用，
         //    拿到的是系统口径的 appBytes(APK 含 split) / dataBytes / cacheBytes。

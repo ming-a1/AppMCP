@@ -88,7 +88,7 @@ object UpdateManager {
 
     // ------------------------------------------------------------ 检查更新
 
-    fun checkForUpdate(context: Context) {
+    fun checkForUpdate(context: Context, autoDownload: Boolean = false) {
         val ctx = context.applicationContext
         if (_state.value.checking || _state.value.downloading) return
         val current = currentVersion(ctx)
@@ -109,6 +109,10 @@ object UpdateManager {
                         message = null,
                     )
                 }
+                // 静默下载：仅在已允许「安装未知应用」时自动开始，避免弹设置页打扰
+                if (newer && autoDownload && ctx.packageManager.canRequestPackageInstalls()) {
+                    downloadUpdate(ctx)
+                }
             }.onFailure { e ->
                 _state.update {
                     it.copy(
@@ -118,6 +122,17 @@ object UpdateManager {
                 }
             }
         }
+    }
+
+    /** 启动/回到前台时调用：自动检查更新（每天最多一次）；开启自动下载时静默下载。 */
+    fun autoCheckIfDue(context: Context) {
+        val ctx = context.applicationContext
+        val settings = com.miao.appmcp.util.AppSettings.state.value
+        if (!settings.autoCheckUpdate) return
+        val last = com.miao.appmcp.util.AppSettings.lastAutoCheck(ctx)
+        if (System.currentTimeMillis() - last < 24 * 3600 * 1000L) return
+        com.miao.appmcp.util.AppSettings.markAutoChecked(ctx)
+        checkForUpdate(ctx, autoDownload = settings.autoDownloadUpdate)
     }
 
     private data class ReleaseInfo(

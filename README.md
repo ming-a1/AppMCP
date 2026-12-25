@@ -11,6 +11,8 @@
   - 可选令牌鉴权（`?token=` 或 `Authorization: Bearer`）
 - **操作日志**：记录 MCP 初始化、工具调用（参数/结果/耗时）、连接、服务启停、扫描；点击查看完整日志，可一键清空
 - **关于 / 应用内更新**：应用信息与功能说明；检查 GitHub Release 最新版本，下载到公共下载文件夹（带进度）并安装
+- **设置页**：深色模式 / 动态取色（Material You）、语言（跟随系统 / 简体中文 / English）、自动检查更新、静默下载更新、重新查看引导；首次启动有 3 步引导
+- **应用详情 + 图标 + 二维码**：列表显示应用图标；点开应用可看权限 / 签名，并导出 APK、卸载、跳系统设置；MCP 运行中可显示接入二维码
 
 ## 构建产物
 
@@ -72,6 +74,11 @@ Claude Code：`claude mcp add --transport http android-apps http://192.168.1.100
 | `app_detail` | 按包名查单个应用详情（大小构成、安装时间、SDK、分类等） | `package_name`（必填） |
 | `app_search` | 按名称或包名模糊搜索（最多 20 条） | `query`（必填） |
 | `storage_overview` | 存储概览：应用数、总占用、Top N 最大应用 | `top_n`（默认 10） |
+| `app_launch` | 启动指定应用 | `package_name`（必填） |
+| `apk_export` | 导出 APK 到公共下载文件夹（Download/） | `package_name`（必填） |
+| `app_permissions` | 查询应用申请的权限（标注敏感权限） | `package_name`（必填） |
+| `device_info` | 设备信息：机型、系统、屏幕、内存、存储、电池、网络、IP | 无 |
+| `app_clean_cache` | 清理缓存（受系统限制，仅本应用可清理） | `package_name`（必填） |
 
 工具返回 `content: [{type:"text", text:"<JSON>"}]`。
 

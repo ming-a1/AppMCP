@@ -1,9 +1,22 @@
 package com.miao.appmcp.mcp
 
+import android.app.ActivityManager
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.os.BatteryManager
+import android.os.Build
+import android.os.Environment
+import android.os.StatFs
 import com.miao.appmcp.data.AppInfo
 import com.miao.appmcp.data.AppRepository
 import com.miao.appmcp.data.Format
 import com.miao.appmcp.data.StorageOverview
+import com.miao.appmcp.util.Net
+import com.miao.appmcp.util.PublicDownloads
+import java.io.File
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -43,12 +56,17 @@ object McpTools {
         cachedApps = apps
     }
 
-    fun build(repository: AppRepository): ToolRegistry = ToolRegistry(
+    fun build(repository: AppRepository, context: Context): ToolRegistry = ToolRegistry(
         listOf(
             appListTool(repository),
             appDetailTool(repository),
             appSearchTool(),
             storageOverviewTool(repository),
+            appLaunchTool(context),
+            apkExportTool(repository, context),
+            appPermissionsTool(repository),
+            deviceInfoTool(context),
+            appCleanCacheTool(context),
         ),
     )
 
@@ -140,6 +158,136 @@ object McpTools {
         val overview = repo.overview(apps, topN)
         textResult(overviewJson(overview))
     }
+
+    private fun appLaunchTool(ctx: Context) = McpTool(
+        name = "app_launch",
+        description = "启动指定包名的应用（打开其主界面）。",
+        inputSchema = schema(required = listOf("package_name"), strProp("package_name", "应用包名")),
+    ) { args ->
+        val pkg = args.stringParam("package_name") ?: throw IllegalArgumentException("缺少参数 package_name")
+        val intent = ctx.packageManager.getLaunchIntentForPackage(pkg)
+            ?: throw IllegalArgumentException("找不到可启动的应用或它没有启动界面: $pkg")
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ctx.startActivity(intent)
+        textResult(buildJsonObject {
+            put("launched", true)
+            put("packageName", pkg)
+        })
+    }
+
+    private fun apkExportTool(repo: AppRepository, ctx: Context) = McpTool(
+        name = "apk_export",
+        description = "把已安装应用的 APK 导出到公共下载文件夹（Download/），返回保存路径与大小。",
+        inputSchema = schema(required = listOf("package_name"), strProp("package_name", "应用包名")),
+    ) { args ->
+        val pkg = args.stringParam("package_name") ?: throw IllegalArgumentException("缺少参数 package_name")
+        val app = repo.findByPackage(pkg) ?: throw IllegalArgumentException("未找到应用: $pkg")
+        val src = File(app.apkPath)
+        if (!src.exists()) throw IllegalArgumentException("APK 文件不存在: ${app.apkPath}")
+        val safeName = "${app.appName}-${app.versionName}.apk"
+            .replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_")
+        val size = src.inputStream().use { input ->
+            PublicDownloads.write(ctx, safeName, PublicDownloads.MIME_APK, input)
+        }
+        textResult(buildJsonObject {
+            put("exported", true)
+            put("path", "Download/$safeName")
+            put("bytes", size)
+            put("human", Format.bytes(size))
+        })
+    }
+
+    private fun appPermissionsTool(repo: AppRepository) = McpTool(
+        name = "app_permissions",
+        description = "查询指定应用申请的权限列表（标注危险权限）。",
+        inputSchema = schema(required = listOf("package_name"), strProp("package_name", "应用包名")),
+    ) { args ->
+        val pkg = args.stringParam("package_name") ?: throw IllegalArgumentException("缺少参数 package_name")
+        val perms = repo.permissionsOf(pkg)
+        textResult(buildJsonObject {
+            put("packageName", pkg)
+            put("count", perms.size)
+            putJsonArray("permissions") {
+                perms.forEach { (name, dangerous) ->
+                    add(buildJsonObject {
+                        put("name", name)
+                        put("dangerous", dangerous)
+                    })
+                }
+            }
+        })
+    }
+
+    private fun deviceInfoTool(ctx: Context) = McpTool(
+        name = "device_info",
+        description = "设备信息：机型、系统版本、屏幕分辨率、内存、存储、电池、网络、局域网 IP。",
+        inputSchema = schema(required = emptyList()),
+    ) { _ ->
+        textResult(deviceInfoJson(ctx))
+    }
+
+    private fun deviceInfoJson(ctx: Context): JsonObject {
+        val metrics = ctx.resources.displayMetrics
+        val am = ctx.getSystemService(ActivityManager::class.java)
+        val mi = ActivityManager.MemoryInfo()
+        am?.getMemoryInfo(mi)
+        val stat = StatFs(Environment.getDataDirectory().path)
+        val battery = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+        val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+        val batteryPercent = if (level >= 0 && scale > 0) level * 100 / scale else -1
+        val cm = ctx.getSystemService(ConnectivityManager::class.java)
+        val caps = cm?.let { c -> c.activeNetwork?.let { n -> c.getNetworkCapabilities(n) } }
+        val network = when {
+            caps == null -> "none"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+            caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) -> "ethernet"
+            else -> "other"
+        }
+        return buildJsonObject {
+            put("manufacturer", Build.MANUFACTURER)
+            put("brand", Build.BRAND)
+            put("model", Build.MODEL)
+            put("androidRelease", Build.VERSION.RELEASE)
+            put("sdkInt", Build.VERSION.SDK_INT)
+            put("screenWidth", metrics.widthPixels)
+            put("screenHeight", metrics.heightPixels)
+            put("densityDpi", metrics.densityDpi)
+            put("totalMemoryBytes", mi.totalMem)
+            put("availMemoryBytes", mi.availMem)
+            put("totalMemoryHuman", Format.bytes(mi.totalMem))
+            put("storageTotalBytes", stat.totalBytes)
+            put("storageAvailableBytes", stat.availableBytes)
+            put("batteryPercent", batteryPercent)
+            put("network", network)
+            put("lanIp", Net.lanIp() ?: "")
+        }
+    }
+
+    private fun appCleanCacheTool(ctx: Context) = McpTool(
+        name = "app_clean_cache",
+        description = "清理指定应用的缓存。受 Android 限制，仅能清理本应用（com.miao.appmcp）的缓存；其它应用会返回系统限制说明。",
+        inputSchema = schema(required = listOf("package_name"), strProp("package_name", "应用包名")),
+    ) { args ->
+        val pkg = args.stringParam("package_name") ?: throw IllegalArgumentException("缺少参数 package_name")
+        if (pkg != ctx.packageName) {
+            throw IllegalArgumentException(
+                "Android 限制：普通应用无法清理其它应用的缓存，可在系统「应用信息 → 存储」中手动清理；本工具只对本应用有效",
+            )
+        }
+        val before = cacheSizeOf(ctx)
+        ctx.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
+        val after = cacheSizeOf(ctx)
+        textResult(buildJsonObject {
+            put("packageName", pkg)
+            put("freedBytes", before - after)
+            put("freedHuman", Format.bytes(before - after))
+        })
+    }
+
+    private fun cacheSizeOf(ctx: Context): Long =
+        ctx.cacheDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 
     // ----------------------------------------------------------------- helpers
 

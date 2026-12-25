@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 enum class AppFilter(val label: String) {
     ALL("全部"), USER("用户"), SYSTEM("系统"),
@@ -58,6 +60,13 @@ class AppListViewModel(app: Application) : AndroidViewModel(app) {
     fun checkInstalledAppsPermission() {
         hasInstalledAppsPermission.value = Perms.hasInstalledAppsAccess(getApplication())
     }
+
+    /** 应用详情：权限列表（含是否敏感）与签名 SHA-256。 */
+    suspend fun loadPermissions(packageName: String): List<Pair<String, Boolean>> =
+        withContext(Dispatchers.IO) { repository.permissionsOf(packageName) }
+
+    suspend fun loadSignature(packageName: String): String =
+        withContext(Dispatchers.IO) { repository.signatureSha256(packageName) }
 
     /** 全量扫描并同步到 MCP 工具缓存（服务独立启动时也会就地补扫）。 */
     fun refresh() {

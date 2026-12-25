@@ -3,6 +3,7 @@ package com.miao.appmcp.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.QrCode
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -32,6 +34,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -40,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -48,16 +52,19 @@ import androidx.compose.ui.unit.dp
 import com.miao.appmcp.service.McpService
 import com.miao.appmcp.service.ServerBus
 
-/** MCP 服务控制页。 */
+/** MCP 服务控制页（二维码接入 + 9 个工具说明 + 双语）。 */
 @Composable
 fun McpScreen(vm: AppListViewModel) {
     val context = LocalContext.current
+    val en = LocalEnglish.current
     val state by ServerBus.state.collectAsState()
     var port by remember { mutableStateOf(McpService.DEFAULT_PORT.toString()) }
     var token by remember { mutableStateOf("") }
+    var showQr by remember { mutableStateOf(false) }
 
     val ip = state.lanIp
     val base = if (ip != null) "http://$ip:${state.port}" else null
+    val hostPlaceholder = if (en) "http://PHONE_IP:8765" else "http://手机IP:8765"
 
     Column(
         Modifier
@@ -93,31 +100,44 @@ fun McpScreen(vm: AppListViewModel) {
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        if (state.running) "MCP 服务器运行中" else "服务器未启动",
+                        if (state.running) tr("MCP 服务器运行中", "MCP server running")
+                        else tr("服务器未启动", "Server not started"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
                 if (state.running) {
                     Text(
-                        "局域网 IP：${ip ?: "未连接 Wi-Fi（可用 adb 反向端口）"}",
+                        if (en) "LAN IP: ${ip ?: "not connected to Wi-Fi (adb reverse works)"}"
+                        else "局域网 IP：${ip ?: "未连接 Wi-Fi（可用 adb 反向端口）"}",
                         textAlign = TextAlign.Center,
                     )
                     Text(
-                        "端口：${state.port}",
+                        if (en) "Port: ${state.port}" else "端口：${state.port}",
                         fontFamily = FontFamily.Monospace,
                         textAlign = TextAlign.Center,
                     )
                     if (token.isNotBlank()) {
                         Text(
-                            "鉴权令牌：$token",
+                            if (en) "Token: $token" else "鉴权令牌：$token",
                             fontFamily = FontFamily.Monospace,
                             textAlign = TextAlign.Center,
                         )
                     }
+                    OutlinedButton(
+                        onClick = { showQr = true },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Icon(Icons.Default.QrCode, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(tr("显示接入二维码", "Show connection QR"))
+                    }
                 } else {
                     Text(
-                        "启动后，同一 Wi-Fi 下的 AI 客户端即可连接本机。",
+                        tr(
+                            "启动后，同一 Wi-Fi 下的 AI 客户端即可连接本机。",
+                            "Start the server, then AI clients on the same Wi-Fi can connect.",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         textAlign = TextAlign.Center,
                     )
@@ -131,14 +151,14 @@ fun McpScreen(vm: AppListViewModel) {
                 OutlinedTextField(
                     value = port,
                     onValueChange = { port = it.filter { c -> c.isDigit() }.take(5) },
-                    label = { Text("端口") },
+                    label = { Text(tr("端口", "Port")) },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                 )
                 OutlinedTextField(
                     value = token,
                     onValueChange = { token = it.trim() },
-                    label = { Text("令牌(可选)") },
+                    label = { Text(tr("令牌(可选)", "Token (optional)")) },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                 )
@@ -152,7 +172,7 @@ fun McpScreen(vm: AppListViewModel) {
                 },
                 enabled = !state.running,
                 modifier = Modifier.weight(1f),
-            ) { Text("启动服务器") }
+            ) { Text(tr("启动服务器", "Start server")) }
             OutlinedButton(
                 onClick = { McpService.stop(context) },
                 enabled = state.running,
@@ -160,38 +180,38 @@ fun McpScreen(vm: AppListViewModel) {
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = MaterialTheme.colorScheme.error,
                 ),
-            ) { Text("停止") }
+            ) { Text(tr("停止", "Stop")) }
         }
 
         // ---- 连接地址
         if (state.running && base != null) {
-            UrlCard("Streamable HTTP（推荐）", "$base/mcp")
-            if (token.isNotBlank()) UrlCard("带令牌 URL", "$base/mcp?token=$token")
-            UrlCard("传统 SSE", "$base/sse")
-            UrlCard("健康检查", "$base/health")
+            UrlCard(tr("Streamable HTTP（推荐）", "Streamable HTTP (recommended)"), "$base/mcp")
+            if (token.isNotBlank()) UrlCard(tr("带令牌 URL", "URL with token"), "$base/mcp?token=$token")
+            UrlCard(tr("传统 SSE", "Legacy SSE"), "$base/sse")
+            UrlCard(tr("健康检查", "Health check"), "$base/health")
         }
 
         // ---- 接入配置示例
-        SectionTitle("接入配置示例")
+        SectionTitle(tr("接入配置示例", "Client config examples"))
         CodeCard(
-            title = "Claude Desktop / 其它 Streamable HTTP 客户端",
+            title = tr("Claude Desktop / 其它 Streamable HTTP 客户端", "Claude Desktop / other Streamable HTTP clients"),
             code = """
 {
   "mcpServers": {
     "android-apps": {
-      "url": "${base ?: "http://手机IP:8765"}/mcp"
+      "url": "${base ?: hostPlaceholder}/mcp"
     }
   }
 }
 """.trimIndent(),
         )
         CodeCard(
-            title = "Cursor / Cline / Windsurf（SSE 传输）",
+            title = tr("Cursor / Cline / Windsurf（SSE 传输）", "Cursor / Cline / Windsurf (SSE transport)"),
             code = """
 {
   "mcpServers": {
     "android-apps": {
-      "url": "${base ?: "http://手机IP:8765"}/sse"
+      "url": "${base ?: hostPlaceholder}/sse"
     }
   }
 }
@@ -199,20 +219,71 @@ fun McpScreen(vm: AppListViewModel) {
         )
 
         // ---- 工具说明
-        SectionTitle("提供 4 个工具")
+        SectionTitle(tr("提供 9 个工具", "9 tools available"))
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                ToolRow("app_list", "应用列表（过滤/排序/分页，含完整大小）")
-                ToolRow("app_detail", "按包名查应用详情")
-                ToolRow("app_search", "按名称/包名模糊搜索")
-                ToolRow("storage_overview", "存储概览与 Top N")
+                ToolRow("app_list", tr("应用列表（过滤/排序/分页，含完整大小）", "List apps (filter/sort/paging, full size)"))
+                ToolRow("app_detail", tr("按包名查应用详情", "App details by package"))
+                ToolRow("app_search", tr("按名称/包名模糊搜索", "Fuzzy search by name/package"))
+                ToolRow("storage_overview", tr("存储概览与 Top N", "Storage overview & Top N"))
+                ToolRow("app_launch", tr("启动指定应用", "Launch an app"))
+                ToolRow("apk_export", tr("导出 APK 到公共下载文件夹", "Export APK to public Downloads"))
+                ToolRow("app_permissions", tr("查询应用权限（标注敏感）", "List app permissions (flag sensitive)"))
+                ToolRow("device_info", tr("设备/存储/电池/网络信息", "Device/storage/battery/network info"))
+                ToolRow("app_clean_cache", tr("清理本应用缓存", "Clear this app's cache"))
             }
         }
 
         Text(
-            "提示：手机与 AI 软件所在电脑必须在同一局域网；数据目录大小仅用户应用可精确统计，系统应用会按 APK 体积计。",
+            tr(
+                "提示：手机与 AI 软件所在电脑必须在同一局域网；数据目录大小仅用户应用可精确统计，系统应用会按 APK 体积计。",
+                "Tip: phone and the computer running the AI client must be on the same LAN. Exact data/cache size needs Usage Access; system apps are counted by APK size.",
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+
+    // ---- 二维码弹窗
+    if (showQr && base != null) {
+        val qrUrl = if (token.isNotBlank()) "$base/mcp?token=$token" else "$base/mcp"
+        val qr = remember(qrUrl) { com.miao.appmcp.util.QrCode.generate(qrUrl, 600) }
+        AlertDialog(
+            onDismissRequest = { showQr = false },
+            title = { Text(tr("扫码接入", "Scan to connect")) },
+            text = {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    if (qr != null) {
+                        Image(
+                            bitmap = qr,
+                            contentDescription = "QR",
+                            modifier = Modifier
+                                .size(240.dp)
+                                .clip(RoundedCornerShape(12.dp)),
+                        )
+                    } else {
+                        Text(tr("生成二维码失败", "Failed to generate QR code"))
+                    }
+                    Text(
+                        qrUrl,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val cm = context.getSystemService(ClipboardManager::class.java)
+                    cm.setPrimaryClip(ClipData.newPlainText("mcp-url", qrUrl))
+                }) { Text(tr("复制链接", "Copy link")) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showQr = false }) { Text(tr("关闭", "Close")) }
+            },
         )
     }
 }
@@ -249,7 +320,7 @@ private fun UrlCard(label: String, url: String) {
                 val cm = context.getSystemService(ClipboardManager::class.java)
                 cm.setPrimaryClip(ClipData.newPlainText("mcp-url", url))
             }) {
-                Icon(Icons.Default.ContentCopy, "复制")
+                Icon(Icons.Default.ContentCopy, null)
             }
         }
     }

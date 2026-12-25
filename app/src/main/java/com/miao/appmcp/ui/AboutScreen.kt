@@ -59,6 +59,7 @@ import com.miao.appmcp.update.UpdateManager
 @Composable
 fun AboutScreen() {
     val context = LocalContext.current
+    val en = LocalEnglish.current
     val state by UpdateManager.state.collectAsState()
     val versionName = remember { UpdateManager.currentVersion(context) }
     val versionCode = remember { UpdateManager.currentVersionCode(context) }
@@ -75,7 +76,11 @@ fun AboutScreen() {
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         if (granted) UpdateManager.downloadUpdate(context)
-        else Toast.makeText(context, "需要存储权限才能保存到公共下载文件夹", Toast.LENGTH_SHORT).show()
+        else Toast.makeText(
+            context,
+            tri(en, "需要存储权限才能保存到公共下载文件夹", "Storage permission is needed to download to public Downloads"),
+            Toast.LENGTH_SHORT,
+        ).show()
     }
 
     fun startDownload() {
@@ -96,7 +101,7 @@ fun AboutScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            "关于",
+            tr("关于", "About"),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
         )
@@ -112,7 +117,7 @@ fun AboutScreen() {
             ) {
                 Image(
                     painter = painterResource(R.drawable.about_icon),
-                    contentDescription = "AppMCP 图标",
+                    contentDescription = "AppMCP icon",
                     modifier = Modifier
                         .size(84.dp)
                         .clip(RoundedCornerShape(22.dp)),
@@ -123,12 +128,13 @@ fun AboutScreen() {
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    "版本 $versionName (versionCode $versionCode)",
+                    if (en) "Version $versionName (versionCode $versionCode)"
+                    else "版本 $versionName (versionCode $versionCode)",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    "Android 应用清单 + 内置 MCP 服务器",
+                    tr("Android 应用清单 + 内置 MCP 服务器", "Android app inventory + built-in MCP server"),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
@@ -164,13 +170,13 @@ fun AboutScreen() {
                     }
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        "应用更新",
+                        tr("应用更新", "App updates"),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
-                        "当前 v$versionName",
+                        if (en) "Current v$versionName" else "当前 v$versionName",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -181,7 +187,7 @@ fun AboutScreen() {
                     state.checking -> Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text("正在检查更新…", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("正在检查更新…", "Checking for updates…"), style = MaterialTheme.typography.bodySmall)
                     }
                     state.error != null -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
@@ -197,11 +203,10 @@ fun AboutScreen() {
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    state.updateAvailable -> Column(
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
+                    state.updateAvailable -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
-                            "发现新版本 v${state.latestVersion}",
+                            if (en) "New version v${state.latestVersion} available"
+                            else "发现新版本 v${state.latestVersion}",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
@@ -224,7 +229,7 @@ fun AboutScreen() {
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("已是最新版本", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("已是最新版本", "Up to date"), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
 
@@ -239,7 +244,8 @@ fun AboutScreen() {
                     )
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "下载中 ${(fraction * 100).toInt()}%",
+                            if (en) "Downloading ${(fraction * 100).toInt()}%"
+                            else "下载中 ${(fraction * 100).toInt()}%",
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                         )
@@ -251,7 +257,8 @@ fun AboutScreen() {
                         )
                     }
                     Text(
-                        "保存到公共下载文件夹 · Download/${state.fileName}",
+                        if (en) "Saving to public Downloads · Download/${state.fileName}"
+                        else "保存到公共下载文件夹 · Download/${state.fileName}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -267,7 +274,8 @@ fun AboutScreen() {
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            "下载完成，已保存到 Download/${state.fileName}",
+                            if (en) "Downloaded to Download/${state.fileName}"
+                            else "下载完成，已保存到 Download/${state.fileName}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -292,7 +300,7 @@ fun AboutScreen() {
                         enabled = !state.checking && !state.downloading,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Text(if (state.checking) "检查中…" else "检查更新")
+                        Text(if (state.checking) tr("检查中…", "Checking…") else tr("检查更新", "Check"))
                     }
                     if (state.updateAvailable) {
                         when {
@@ -300,20 +308,24 @@ fun AboutScreen() {
                                 onClick = { },
                                 enabled = false,
                                 modifier = Modifier.weight(1f),
-                            ) { Text("下载中…") }
+                            ) { Text(tr("下载中…", "Downloading…")) }
                             state.readyToInstall -> Button(
                                 onClick = { UpdateManager.installUpdate(context) },
                                 modifier = Modifier.weight(1f),
-                            ) { Text("安装更新") }
+                            ) { Text(tr("安装更新", "Install")) }
                             else -> Button(
                                 onClick = { startDownload() },
                                 modifier = Modifier.weight(1f),
-                            ) { Text("下载更新") }
+                            ) { Text(tr("下载更新", "Download")) }
                         }
                     }
                 }
+
                 Text(
-                    "更新包会下载到公共「下载」文件夹（Download/），下载完成后自动调起安装。",
+                    tr(
+                        "更新包会下载到公共「下载」文件夹（Download/），下载完成后自动调起安装。",
+                        "Updates are saved to the public Downloads folder (Download/) and the installer opens automatically.",
+                    ),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -328,10 +340,22 @@ fun AboutScreen() {
                     .padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                FeatureRow("应用列表", "查看设备上的应用、版本与完整大小，支持搜索 / 过滤 / 排序")
-                FeatureRow("MCP 服务器", "Streamable HTTP + SSE 双传输，可选令牌鉴权，局域网供 AI 客户端调用")
-                FeatureRow("操作日志", "记录 MCP 调用 / 连接 / 服务状态 / 扫描，点击查看完整日志")
-                FeatureRow("应用内更新", "检查 GitHub Release 最新版本，下载到公共下载文件夹（带进度）并安装")
+                FeatureRow(
+                    tr("应用列表", "App list"),
+                    tr("查看设备上的应用、版本与完整大小，支持搜索 / 过滤 / 排序，点开可看详情", "View installed apps, versions and full size; search / filter / sort; tap for details"),
+                )
+                FeatureRow(
+                    tr("MCP 服务器", "MCP server"),
+                    tr("Streamable HTTP + SSE 双传输，可选令牌鉴权，局域网供 AI 客户端调用", "Streamable HTTP + SSE dual transport, optional token auth, LAN access for AI clients"),
+                )
+                FeatureRow(
+                    tr("操作日志", "Logs"),
+                    tr("记录 MCP 调用 / 连接 / 服务状态 / 扫描，支持筛选、搜索与导出", "MCP calls / connections / service / scans; filter, search and export"),
+                )
+                FeatureRow(
+                    tr("应用内更新", "In-app update"),
+                    tr("检查 GitHub Release 最新版本，下载到公共下载文件夹（带进度）并安装", "Check the latest GitHub Release, download to public Downloads (with progress) and install"),
+                )
             }
         }
 
@@ -356,7 +380,11 @@ fun AboutScreen() {
                 Icon(Icons.Default.OpenInNew, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(8.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("GitHub 仓库", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                    Text(
+                        tr("GitHub 仓库", "GitHub repository"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                    )
                     Text(
                         "github.com/ming-a1/AppMCP",
                         style = MaterialTheme.typography.bodySmall,

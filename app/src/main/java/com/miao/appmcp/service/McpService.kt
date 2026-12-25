@@ -69,7 +69,7 @@ class McpService : Service() {
         if (server?.isRunning() == true) return
         LogStore.init(applicationContext)
         val repository = AppRepository(applicationContext)
-        val registry = McpTools.build(repository)
+        val registry = McpTools.build(repository, applicationContext)
         // 从包管理读取真实版本号，避免和 build.gradle.kts 脱节
         val appVersion = runCatching {
             packageManager.getPackageInfo(packageName, 0).versionName
@@ -93,7 +93,7 @@ class McpService : Service() {
                 updateNotification(port)
                 LogStore.add(
                     "服务", "MCP 服务器已启动",
-                    "http://${Net.lanIp() ?: "0.0.0.0"}:$port · 工具 4 个",
+                    "http://${Net.lanIp() ?: "0.0.0.0"}:$port · 工具 9 个",
                 )
             }
             .onFailure {

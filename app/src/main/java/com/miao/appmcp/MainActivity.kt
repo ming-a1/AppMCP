@@ -18,26 +18,35 @@ import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.miao.appmcp.ui.AboutScreen
 import com.miao.appmcp.ui.AppListScreen
 import com.miao.appmcp.ui.AppListViewModel
-import com.miao.appmcp.ui.AboutScreen
+import com.miao.appmcp.ui.AppTheme
+import com.miao.appmcp.ui.LocalEnglish
 import com.miao.appmcp.ui.LogScreen
 import com.miao.appmcp.ui.McpScreen
+import com.miao.appmcp.ui.OnboardingScreen
+import com.miao.appmcp.ui.SettingsScreen
+import com.miao.appmcp.ui.tr
 import com.miao.appmcp.update.UpdateManager
+import com.miao.appmcp.util.AppSettings
 import com.miao.appmcp.util.LogStore
 import com.miao.appmcp.util.Perms
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
 
@@ -74,6 +83,10 @@ class MainActivity : ComponentActivity() {
         if (granted && wasGranted == false) {
             vm.refresh()
         }
+        // 自动检查更新（每天最多一次，可在设置页开关）
+        if (AppSettings.state.value.onboardingDone) {
+            UpdateManager.autoCheckIfDue(this)
+        }
         // 1) 先申请「获取应用列表」运行时权限（部分国产 ROM 有，标准 Android 会直接跳过）
         if (!Perms.hasInstalledAppsAccess(this) && !requestedInstalledApps) {
             requestedInstalledApps = true
@@ -106,14 +119,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppSettings.init(applicationContext)
         LogStore.init(applicationContext)
         // Android 13+ 需要通知权限才能显示前台服务通知
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         setContent {
-            MaterialTheme {
-                AppRoot(vm)
+            val settings by AppSettings.state.collectAsState()
+            val english = when (settings.language) {
+                "en" -> true
+                "zh" -> false
+                else -> !Locale.getDefault().language.startsWith("zh")
+            }
+            CompositionLocalProvider(LocalEnglish provides english) {
+                AppTheme(settings) {
+                    if (!settings.onboardingDone) {
+                        OnboardingScreen(onDone = { AppSettings.set { it.copy(onboardingDone = true) } })
+                    } else {
+                        AppRoot(vm)
+                    }
+                }
             }
         }
     }
@@ -130,25 +156,31 @@ private fun AppRoot(vm: AppListViewModel) {
                     selected = tab == 0,
                     onClick = { tab = 0 },
                     icon = { Icon(Icons.Default.Apps, null) },
-                    label = { Text("应用") },
+                    label = { Text(tr("应用", "Apps")) },
                 )
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
                     icon = { Icon(Icons.Default.Dns, null) },
-                    label = { Text("MCP 服务") },
+                    label = { Text(tr("MCP 服务", "MCP")) },
                 )
                 NavigationBarItem(
                     selected = tab == 2,
                     onClick = { tab = 2 },
                     icon = { Icon(Icons.Default.History, null) },
-                    label = { Text("日志") },
+                    label = { Text(tr("日志", "Logs")) },
                 )
                 NavigationBarItem(
                     selected = tab == 3,
                     onClick = { tab = 3 },
                     icon = { Icon(Icons.Default.Info, null) },
-                    label = { Text("关于") },
+                    label = { Text(tr("关于", "About")) },
+                )
+                NavigationBarItem(
+                    selected = tab == 4,
+                    onClick = { tab = 4 },
+                    icon = { Icon(Icons.Default.Settings, null) },
+                    label = { Text(tr("设置", "Settings")) },
                 )
             }
         },
@@ -158,7 +190,8 @@ private fun AppRoot(vm: AppListViewModel) {
                 0 -> AppListScreen(vm)
                 1 -> McpScreen(vm)
                 2 -> LogScreen()
-                else -> AboutScreen()
+                3 -> AboutScreen()
+                else -> SettingsScreen()
             }
         }
     }
