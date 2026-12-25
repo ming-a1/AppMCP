@@ -22,11 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Android
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,12 +48,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.miao.appmcp.R
 import com.miao.appmcp.data.AppInfo
 import com.miao.appmcp.data.Format
 import com.miao.appmcp.util.Perms
@@ -94,7 +91,7 @@ fun AppListScreen(vm: AppListViewModel) {
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             placeholder = { Text(tr("搜索应用名或包名", "Search apps or package")) },
-            leadingIcon = { Icon(Icons.Default.Search, null) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_search), null) },
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
         )
@@ -184,7 +181,7 @@ fun AppListScreen(vm: AppListViewModel) {
                 if (scanning) {
                     CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                 } else {
-                    Icon(Icons.Default.Refresh, tr("刷新", "Refresh"))
+                    Icon(painterResource(R.drawable.ic_refresh), tr("刷新", "Refresh"))
                 }
             }
         }
@@ -197,7 +194,7 @@ fun AppListScreen(vm: AppListViewModel) {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
         ) {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Default.Android, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
+                Icon(painterResource(R.drawable.ic_android), null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
                 Spacer(Modifier.width(12.dp))
                 Column {
                     Text(
@@ -371,7 +368,7 @@ private fun AppDetailDialog(app: AppInfo, vm: AppListViewModel, onDismiss: () ->
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    IconButton(onClick = onDismiss) { Icon(Icons.Default.ArrowBack, tr("返回", "Back")) }
+                    IconButton(onClick = onDismiss) { Icon(painterResource(R.drawable.ic_arrow_back), tr("返回", "Back")) }
                     Text(
                         tr("应用详情", "App details"),
                         style = MaterialTheme.typography.titleMedium,

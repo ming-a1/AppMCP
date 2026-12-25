@@ -30,14 +30,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.ErrorOutline
-import androidx.compose.material.icons.filled.ExpandLess
-import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -197,7 +189,7 @@ fun AboutScreen() {
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            Icons.Default.SystemUpdate,
+                            painterResource(R.drawable.ic_system_update),
                             null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(20.dp),
@@ -226,7 +218,7 @@ fun AboutScreen() {
                     }
                     state.error != null -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            Icons.Default.ErrorOutline,
+                            painterResource(R.drawable.ic_error_outline),
                             null,
                             tint = MaterialTheme.colorScheme.error,
                             modifier = Modifier.size(16.dp),
@@ -258,7 +250,7 @@ fun AboutScreen() {
                     }
                     state.latestVersion != null -> Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            Icons.Default.CheckCircle,
+                            painterResource(R.drawable.ic_check_circle),
                             null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp),
@@ -302,7 +294,7 @@ fun AboutScreen() {
                 if (state.readyToInstall && !state.downloading) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
-                            Icons.Default.CheckCircle,
+                            painterResource(R.drawable.ic_check_circle),
                             null,
                             tint = MaterialTheme.colorScheme.primary,
                             modifier = Modifier.size(16.dp),
@@ -369,7 +361,7 @@ fun AboutScreen() {
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary)
+                    Icon(painterResource(R.drawable.ic_settings), null, tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -384,7 +376,7 @@ fun AboutScreen() {
                         )
                     }
                     Icon(
-                        if (settingsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        if (settingsExpanded) painterResource(R.drawable.ic_expand_less) else painterResource(R.drawable.ic_expand_more),
                         contentDescription = if (settingsExpanded) tr("收起", "Collapse") else tr("展开", "Expand"),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -491,7 +483,7 @@ fun AboutScreen() {
                     )
                 }
                 Icon(
-                    Icons.Default.ChevronRight,
+                    painterResource(R.drawable.ic_chevron_right),
                     null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

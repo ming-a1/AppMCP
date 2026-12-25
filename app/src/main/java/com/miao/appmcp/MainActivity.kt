@@ -13,12 +13,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Dns
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -32,6 +26,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import com.miao.appmcp.ui.AboutScreen
 import com.miao.appmcp.ui.AppListScreen
 import com.miao.appmcp.ui.AppListViewModel
@@ -147,25 +142,25 @@ private fun AppRoot(vm: AppListViewModel) {
                 NavigationBarItem(
                     selected = tab == 0,
                     onClick = { tab = 0 },
-                    icon = { Icon(Icons.Default.Apps, null) },
+                    icon = { Icon(painterResource(R.drawable.ic_apps), null) },
                     label = { Text(tr("应用", "Apps")) },
                 )
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
-                    icon = { Icon(Icons.Default.Dns, null) },
+                    icon = { Icon(painterResource(R.drawable.ic_dns), null) },
                     label = { Text(tr("MCP 服务", "MCP")) },
                 )
                 NavigationBarItem(
                     selected = tab == 2,
                     onClick = { tab = 2 },
-                    icon = { Icon(Icons.Default.History, null) },
+                    icon = { Icon(painterResource(R.drawable.ic_history), null) },
                     label = { Text(tr("日志", "Logs")) },
                 )
                 NavigationBarItem(
                     selected = tab == 3,
                     onClick = { tab = 3 },
-                    icon = { Icon(Icons.Default.Info, null) },
+                    icon = { Icon(painterResource(R.drawable.ic_info), null) },
                     label = { Text(tr("关于", "About")) },
                 )
             }

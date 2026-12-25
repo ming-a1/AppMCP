@@ -22,8 +22,8 @@ android {
         applicationId = "com.miao.appmcp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 19
-        versionName = "1.5.2"
+        versionCode = 20
+        versionName = "1.5.3"
     }
 
     signingConfigs {
@@ -79,7 +79,6 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-extended")
 
     // MCP 服务器：内嵌 HTTP 服务器（Ktor CIO，纯 JVM 引擎，可在 Android 运行）
     implementation("io.ktor:ktor-server-core:2.3.12")

@@ -19,9 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -45,10 +42,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.miao.appmcp.R
 import com.miao.appmcp.service.McpService
 import com.miao.appmcp.service.ServerBus
 
@@ -128,7 +127,7 @@ fun McpScreen(vm: AppListViewModel) {
                         onClick = { showQr = true },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Icon(Icons.Default.QrCode, null, modifier = Modifier.size(18.dp))
+                        Icon(painterResource(R.drawable.ic_qr_code), null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(tr("显示接入二维码", "Show connection QR"))
                     }
@@ -319,7 +318,7 @@ private fun UrlCard(label: String, url: String) {
                 val cm = context.getSystemService(ClipboardManager::class.java)
                 cm.setPrimaryClip(ClipData.newPlainText("mcp-url", url))
             }) {
-                Icon(Icons.Default.ContentCopy, null)
+                Icon(painterResource(R.drawable.ic_content_copy), null)
             }
         }
     }

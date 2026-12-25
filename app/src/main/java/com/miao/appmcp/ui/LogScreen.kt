@@ -33,11 +33,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.FileDownload
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -60,11 +55,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.miao.appmcp.R
 import com.miao.appmcp.util.LogEntry
 import com.miao.appmcp.util.LogStore
 import com.miao.appmcp.util.PublicDownloads
@@ -253,7 +250,7 @@ fun LogScreen() {
                 onClick = { LogStore.clear() },
                 enabled = logs.isNotEmpty(),
             ) {
-                Icon(Icons.Default.DeleteSweep, null)
+                Icon(painterResource(R.drawable.ic_delete_sweep), null)
                 Spacer(Modifier.width(4.dp))
                 Text(tr("清空", "Clear"))
             }
@@ -291,7 +288,7 @@ fun LogScreen() {
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                Icons.Default.Search,
+                                painterResource(R.drawable.ic_search),
                                 null,
                                 modifier = Modifier.size(20.dp),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -319,7 +316,7 @@ fun LogScreen() {
                 modifier = Modifier.size(40.dp),
             ) {
                 Icon(
-                    Icons.Default.Tune,
+                    painterResource(R.drawable.ic_tune),
                     tr("筛选", "Filter"),
                     modifier = Modifier.size(22.dp),
                     tint = if (filterCount > 0) MaterialTheme.colorScheme.primary
@@ -339,7 +336,7 @@ fun LogScreen() {
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 } else {
                     Icon(
-                        Icons.Default.FileDownload,
+                        painterResource(R.drawable.ic_file_download),
                         tr("导出", "Export"),
                         modifier = Modifier.size(22.dp),
                     )
