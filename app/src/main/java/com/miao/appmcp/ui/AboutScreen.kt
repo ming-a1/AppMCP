@@ -8,6 +8,11 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +34,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -45,7 +53,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +85,7 @@ fun AboutScreen() {
     val versionName = remember { UpdateManager.currentVersion(context) }
     val versionCode = remember { UpdateManager.currentVersionCode(context) }
     val sdkAtLeast12 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+    var settingsExpanded by remember { mutableStateOf(false) }
 
     // 首次进入自动检查一次（已有结果/正在检查时不重复）
     LaunchedEffect(Unit) {
@@ -103,6 +114,17 @@ fun AboutScreen() {
         } else {
             UpdateManager.downloadUpdate(context)
         }
+    }
+
+    val themeSummary = when (settings.themeMode) {
+        "light" -> tr("浅色", "Light")
+        "dark" -> tr("深色", "Dark")
+        else -> tr("跟随系统", "Follow system")
+    }
+    val languageSummary = when (settings.language) {
+        "zh" -> "简体中文"
+        "en" -> "English"
+        else -> tr("跟随系统", "System")
     }
 
     Column(
@@ -334,69 +356,106 @@ fun AboutScreen() {
                     }
                 }
 
-                // 自动更新设置
-                HorizontalDivider()
-                SwitchRow(
-                    title = tr("自动检查更新", "Auto check for updates"),
-                    desc = tr("打开应用时检查（每天最多一次）", "Check on app launch (at most once a day)"),
-                    checked = settings.autoCheckUpdate,
-                    enabled = true,
-                ) { checked -> AppSettings.set { it.copy(autoCheckUpdate = checked) } }
-                SwitchRow(
-                    title = tr("静默下载更新", "Auto download updates"),
-                    desc = tr(
-                        "发现新版本后自动下载到公共下载文件夹（需允许安装未知应用）",
-                        "Download new versions automatically to public Downloads (needs install permission)",
-                    ),
-                    checked = settings.autoDownloadUpdate,
-                    enabled = true,
-                ) { checked -> AppSettings.set { it.copy(autoDownloadUpdate = checked) } }
             }
         }
 
-        // ---------------- 设置（外观 + 语言，一张卡片）
+        // ---------------- 设置（默认折叠，点击展开，防误触）
         Card(Modifier.fillMaxWidth()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                SectionText(tr("设置", "Settings"))
-
-                // 主题模式
-                Text(tr("主题模式", "Theme mode"), style = MaterialTheme.typography.bodyMedium)
+            Column(Modifier.fillMaxWidth()) {
                 Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { settingsExpanded = !settingsExpanded }
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ThemeChip("system", tr("跟随系统", "Follow system"), settings.themeMode)
-                    ThemeChip("light", tr("浅色", "Light"), settings.themeMode)
-                    ThemeChip("dark", tr("深色", "Dark"), settings.themeMode)
+                    Icon(Icons.Default.Settings, null, tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            tr("设置", "Settings"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "$themeSummary · $languageSummary",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Icon(
+                        if (settingsExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = if (settingsExpanded) tr("收起", "Collapse") else tr("展开", "Expand"),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-
-                HorizontalDivider()
-
-                // 动态取色
-                SwitchRow(
-                    title = tr("动态取色（Material You）", "Dynamic color (Material You)"),
-                    desc = if (sdkAtLeast12) tr("跟随壁纸取色（Android 12+）", "Colors from wallpaper (Android 12+)")
-                    else tr("需要 Android 12 及以上", "Requires Android 12+"),
-                    checked = settings.dynamicColor && sdkAtLeast12,
-                    enabled = sdkAtLeast12,
-                ) { checked -> AppSettings.set { it.copy(dynamicColor = checked) } }
-
-                HorizontalDivider()
-
-                // 语言
-                Text(tr("语言", "Language"), style = MaterialTheme.typography.bodyMedium)
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                AnimatedVisibility(
+                    visible = settingsExpanded,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
                 ) {
-                    LanguageChip("system", tr("跟随系统", "System"), settings.language)
-                    LanguageChip("zh", "简体中文", settings.language)
-                    LanguageChip("en", "English", settings.language)
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        HorizontalDivider()
+
+                        // 主题模式
+                        Text(tr("主题模式", "Theme mode"), style = MaterialTheme.typography.bodyMedium)
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            ThemeChip("system", tr("跟随系统", "Follow system"), settings.themeMode)
+                            ThemeChip("light", tr("浅色", "Light"), settings.themeMode)
+                            ThemeChip("dark", tr("深色", "Dark"), settings.themeMode)
+                        }
+
+                        HorizontalDivider()
+
+                        // 动态取色
+                        SwitchRow(
+                            title = tr("动态取色（Material You）", "Dynamic color (Material You)"),
+                            desc = if (sdkAtLeast12) tr("跟随壁纸取色（Android 12+）", "Colors from wallpaper (Android 12+)")
+                            else tr("需要 Android 12 及以上", "Requires Android 12+"),
+                            checked = settings.dynamicColor && sdkAtLeast12,
+                            enabled = sdkAtLeast12,
+                        ) { checked -> AppSettings.set { it.copy(dynamicColor = checked) } }
+
+                        HorizontalDivider()
+
+                        // 语言
+                        Text(tr("语言", "Language"), style = MaterialTheme.typography.bodyMedium)
+                        Row(
+                            Modifier.horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            LanguageChip("system", tr("跟随系统", "System"), settings.language)
+                            LanguageChip("zh", "简体中文", settings.language)
+                            LanguageChip("en", "English", settings.language)
+                        }
+
+                        HorizontalDivider()
+
+                        // 更新设置
+                        SwitchRow(
+                            title = tr("自动检查更新", "Auto check for updates"),
+                            desc = tr("打开应用时检查（每天最多一次）", "Check on app launch (at most once a day)"),
+                            checked = settings.autoCheckUpdate,
+                            enabled = true,
+                        ) { checked -> AppSettings.set { it.copy(autoCheckUpdate = checked) } }
+                        SwitchRow(
+                            title = tr("静默下载更新", "Auto download updates"),
+                            desc = tr(
+                                "发现新版本后自动下载到公共下载文件夹（需允许安装未知应用）",
+                                "Download new versions automatically to public Downloads (needs install permission)",
+                            ),
+                            checked = settings.autoDownloadUpdate,
+                            enabled = true,
+                        ) { checked -> AppSettings.set { it.copy(autoDownloadUpdate = checked) } }
+                    }
                 }
             }
         }
