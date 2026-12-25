@@ -8,11 +8,12 @@
 /captures/
 .externalNativeBuild/
 .cxx/
-# 本地临时产物（公开仓库仅保留 releases/AppMCP-release.apk）
-/*.apk
+# 构建产物 / 本地临时产物一律不进仓库
+*.apk
 /*.aab
 /*.zip
 /web/
+/releases/
 /icon-preview.png
 # 签名材料：只在私有仓库保存
 /keystore/

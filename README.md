@@ -11,10 +11,12 @@
   - 可选令牌鉴权（`?token=` 或 `Authorization: Bearer`）
 - **操作日志**：记录 MCP 初始化、工具调用（参数/结果/耗时）、连接、服务启停、扫描；点击查看完整日志，可一键清空
 
-## 下载
+## 构建产物
 
-- 已签名 release APK：[`releases/AppMCP-release.apk`](releases/AppMCP-release.apk)（v1.2.4）
-- 调试包可自行构建：`./gradlew :app:assembleDebug`
+仓库不存放构建出来的 APK，请自行构建：
+
+- 调试包：`./gradlew :app:assembleDebug`
+- 已签名发布包：按下方「发布签名」配置 keystore 后 `./gradlew :app:assembleRelease`
 
 ## 构建
 
