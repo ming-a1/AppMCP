@@ -204,7 +204,9 @@ object UpdateManager {
         }
         scope.launch {
             try {
-                val uri = withContext(Dispatchers.IO) { downloadToDownloads(ctx, urlStr, fileName) }
+                val uri = withContext(Dispatchers.IO) {
+                    downloadToDownloads(ctx, downloadCandidates(urlStr), fileName)
+                }
                 _state.update {
                     it.copy(
                         downloading = false,
@@ -226,12 +228,37 @@ object UpdateManager {
         }
     }
 
-    private fun downloadToDownloads(ctx: Context, urlStr: String, fileName: String): Uri =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            downloadToMediaStore(ctx, urlStr, fileName)
-        } else {
-            downloadToPublicDir(ctx, urlStr, fileName)
+    /** 直连 + 常用 GitHub 下载镜像回退（国内网络 github.com 可能连不上）。 */
+    private fun downloadCandidates(url: String): List<String> {
+        val mirrors = listOf(
+            "https://gh-proxy.com/",
+            "https://gh-proxy.org/",
+            "https://ghproxy.net/",
+        )
+        return listOf(url) + mirrors.map { it + url }
+    }
+
+    private fun downloadToDownloads(ctx: Context, urls: List<String>, fileName: String): Uri {
+        var lastError: Exception? = null
+        urls.forEachIndexed { index, url ->
+            try {
+                _state.update {
+                    it.copy(
+                        message = if (index == 0) null
+                        else "直连失败，尝试下载镜像 $index/${urls.size - 1}…",
+                    )
+                }
+                return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    downloadToMediaStore(ctx, url, fileName)
+                } else {
+                    downloadToPublicDir(ctx, url, fileName)
+                }
+            } catch (e: Exception) {
+                lastError = e
+            }
         }
+        throw lastError ?: error("没有可用的下载地址")
+    }
 
     @RequiresApi(Build.VERSION_CODES.Q)
     private fun downloadToMediaStore(ctx: Context, urlStr: String, fileName: String): Uri {
@@ -282,7 +309,7 @@ object UpdateManager {
             val code = conn.responseCode
             if (code !in 200..299) error("HTTP $code")
             val total = conn.contentLengthLong.takeIf { it > 0 } ?: _state.value.latestSize
-            _state.update { it.copy(totalBytes = total) }
+            _state.update { it.copy(totalBytes = total, downloadedBytes = 0L) }
             conn.inputStream.use { input ->
                 out.use { o ->
                     val buf = ByteArray(16 * 1024)
