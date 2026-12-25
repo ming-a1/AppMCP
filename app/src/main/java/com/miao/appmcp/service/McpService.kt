@@ -7,8 +7,11 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import com.miao.appmcp.MainActivity
 import com.miao.appmcp.R
@@ -46,6 +49,8 @@ object ServerBus {
 class McpService : Service() {
 
     private var server: McpServer? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -56,8 +61,13 @@ class McpService : Service() {
                 return START_NOT_STICKY
             }
             else -> {
-                val port = intent?.getIntExtra(EXTRA_PORT, DEFAULT_PORT) ?: DEFAULT_PORT
-                val token = intent?.getStringExtra(EXTRA_TOKEN).orEmpty()
+                val prefs = getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                // 系统杀进程后 START_STICKY 重启时 intent 为 null：用上次的端口/令牌，避免重启后连不上
+                val port = intent?.getIntExtra(EXTRA_PORT, -1)?.takeIf { it > 0 }
+                    ?: prefs.getInt("port", DEFAULT_PORT)
+                val token = intent?.getStringExtra(EXTRA_TOKEN)
+                    ?: prefs.getString("token", "").orEmpty()
+                prefs.edit().putInt("port", port).putString("token", token).apply()
                 startForegroundWithNotification(port)
                 startServer(port, token)
                 return START_STICKY
@@ -87,6 +97,7 @@ class McpService : Service() {
         }
             .onSuccess {
                 server = newServer
+                acquireLocks()
                 ServerBus.update {
                     it.copy(running = true, port = port, token = token, lanIp = Net.lanIp())
                 }
@@ -104,6 +115,7 @@ class McpService : Service() {
 
     override fun onDestroy() {
         val wasRunning = server?.isRunning() == true
+        releaseLocks()
         server?.stop()
         server = null
         ServerBus.update { it.copy(running = false) }
@@ -113,6 +125,36 @@ class McpService : Service() {
 
     // ------------------------------------------------------------ notification
 
+    /** 保持 CPU 与 WiFi 唤醒：前台服务并不自动持有唤醒锁，息屏后 CPU 休眠会导致 MCP 无响应。 */
+    private fun acquireLocks() {
+        runCatching {
+            if (wakeLock == null) {
+                val pm = getSystemService(PowerManager::class.java)
+                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AppMCP:mcp-server")?.apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
+        }
+        runCatching {
+            if (wifiLock == null) {
+                val wm = applicationContext.getSystemService(WifiManager::class.java)
+                @Suppress("DEPRECATION")
+                wifiLock = wm?.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "AppMCP:mcp-wifi")?.apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
+        }
+    }
+
+    private fun releaseLocks() {
+        runCatching { wakeLock?.release() }
+        wakeLock = null
+        runCatching { wifiLock?.release() }
+        wifiLock = null
+    }
+
     private fun startForegroundWithNotification(port: Int) {
         val nm = getSystemService(NotificationManager::class.java)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -121,7 +163,7 @@ class McpService : Service() {
             )
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-            startForeground(NOTIFY_ID, buildNotification(port), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            startForeground(NOTIFY_ID, buildNotification(port), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
             startForeground(NOTIFY_ID, buildNotification(port))
         }
@@ -173,6 +215,7 @@ class McpService : Service() {
 
     companion object {
         const val DEFAULT_PORT = 8765
+        const val PREFS = "mcp_service"
         // v2：渠道重要性升级为 HIGH（旧的 LOW 渠道无法修改重要性，换新 id 生效）
         const val CHANNEL_ID = "mcp_server_v2"
         const val NOTIFY_ID = 1001
