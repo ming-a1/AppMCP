@@ -83,6 +83,7 @@ fun McpScreen(vm: AppListViewModel) {
     val ip = state.lanIp
     val base = if (ip != null) "http://$ip:${state.port}" else null
     val hostPlaceholder = if (en) "http://PHONE_IP:8765" else "http://手机IP:8765"
+    val tokenSuffix = if (token.isNotBlank()) "?token=$token" else ""
 
     Column(
         Modifier
@@ -237,9 +238,8 @@ fun McpScreen(vm: AppListViewModel) {
 
         // ---- 连接地址
         if (state.running && base != null) {
-            UrlCard(tr("Streamable HTTP（推荐）", "Streamable HTTP (recommended)"), "$base/mcp")
-            if (token.isNotBlank()) UrlCard(tr("带令牌 URL", "URL with token"), "$base/mcp?token=$token")
-            UrlCard(tr("传统 SSE", "Legacy SSE"), "$base/sse")
+            UrlCard(tr("Streamable HTTP（推荐）", "Streamable HTTP (recommended)"), "$base/mcp$tokenSuffix")
+            UrlCard(tr("传统 SSE", "Legacy SSE"), "$base/sse$tokenSuffix")
             UrlCard(tr("健康检查", "Health check"), "$base/health")
         }
 
@@ -251,7 +251,7 @@ fun McpScreen(vm: AppListViewModel) {
 {
   "mcpServers": {
     "android-apps": {
-      "url": "${base ?: hostPlaceholder}/mcp"
+      "url": "${base ?: hostPlaceholder}/mcp$tokenSuffix"
     }
   }
 }
@@ -263,7 +263,7 @@ fun McpScreen(vm: AppListViewModel) {
 {
   "mcpServers": {
     "android-apps": {
-      "url": "${base ?: hostPlaceholder}/sse"
+      "url": "${base ?: hostPlaceholder}/sse$tokenSuffix"
     }
   }
 }

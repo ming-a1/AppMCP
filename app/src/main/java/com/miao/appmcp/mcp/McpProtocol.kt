@@ -23,7 +23,8 @@ class McpProtocol(
     fun handle(request: JsonRpcRequest): JsonObject? = when (request.method) {
         "initialize" -> {
             logInitialize(request)
-            rpcResult(request.id, initialize())
+            val requested = request.params?.stringParam("protocolVersion")
+            rpcResult(request.id, initialize(negotiateVersion(requested)))
         }
         "notifications/initialized", "initialized" -> null // 通知，不回应
         "ping" -> rpcResult(request.id, buildJsonObject { })
@@ -53,9 +54,13 @@ class McpProtocol(
         LogStore.add("连接", "MCP 初始化", detail)
     }
 
+    /** 客户端请求的版本若在支持列表内则回显，否则回退到基础版本。 */
+    private fun negotiateVersion(requested: String?): String =
+        if (requested != null && requested in SUPPORTED_VERSIONS) requested else PROTOCOL_VERSION
+
     /** 官方 Inspector 常用 serverInfo 名称，保持一致。 */
-    private fun initialize(): JsonObject = buildJsonObject {
-        put("protocolVersion", PROTOCOL_VERSION)
+    private fun initialize(version: String): JsonObject = buildJsonObject {
+        put("protocolVersion", version)
         putJsonObject("capabilities") {
             putJsonObject("tools") { }
             putJsonObject("logging") { }
@@ -64,6 +69,12 @@ class McpProtocol(
             put("name", serverInfo.name)
             put("version", serverInfo.version)
         }
+        put(
+            "instructions",
+            "AppMCP: Android app inventory MCP server. Tools: app_list, app_detail, app_search, storage_overview, " +
+                "app_launch, apk_export, app_permissions, device_info. " +
+                "Sizes = APK + data + cache (exact data/cache requires Usage Access permission on the phone).",
+        )
     }
 
     private fun toolsList(): JsonObject = buildJsonObject {
@@ -132,6 +143,7 @@ class McpProtocol(
 
     companion object {
         const val PROTOCOL_VERSION = "2024-11-05"
+        val SUPPORTED_VERSIONS = listOf("2024-11-05", "2025-03-26", "2025-06-18")
     }
 }
 

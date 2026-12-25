@@ -121,6 +121,32 @@ class McpProtocolTest {
     }
 
     @Test
+    fun `initialize echoes supported protocol version`() {
+        val resp = protocol.handle(
+            JsonRpcRequest(
+                id = JsonPrimitive(6),
+                method = "initialize",
+                params = buildJsonObject { put("protocolVersion", "2025-03-26") },
+            ),
+        )
+        val result = resp!!["result"]!!.jsonObject
+        assertEquals("2025-03-26", result["protocolVersion"]!!.jsonPrimitive.content)
+        assertTrue(result.containsKey("instructions"))
+
+        val unknown = protocol.handle(
+            JsonRpcRequest(
+                id = JsonPrimitive(7),
+                method = "initialize",
+                params = buildJsonObject { put("protocolVersion", "1999-01-01") },
+            ),
+        )
+        assertEquals(
+            McpProtocol.PROTOCOL_VERSION,
+            unknown!!["result"]!!.jsonObject["protocolVersion"]!!.jsonPrimitive.content,
+        )
+    }
+
+    @Test
     fun `parse request roundtrip and error helpers`() {
         val req = parseRequest("""{"jsonrpc":"2.0","id":7,"method":"tools/list"}""")
         assertNotNull(req)
