@@ -10,10 +10,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,15 +32,21 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteSweep
+import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -79,29 +87,27 @@ private fun categoryOfKey(key: String): String? = when (key) {
     else -> null
 }
 
-@Composable
-private fun categoryLabel(key: String): String = when (key) {
-    "all" -> tr("全部", "All")
-    "call" -> tr("调用", "Calls")
-    "conn" -> tr("连接", "Connections")
-    "service" -> tr("服务", "Service")
-    "scan" -> tr("扫描", "Scan")
-    else -> tr("权限", "Permissions")
+private fun categoryLabelText(key: String, en: Boolean): String = when (key) {
+    "all" -> tri(en, "全部", "All")
+    "call" -> tri(en, "调用", "Calls")
+    "conn" -> tri(en, "连接", "Connections")
+    "service" -> tri(en, "服务", "Service")
+    "scan" -> tri(en, "扫描", "Scan")
+    else -> tri(en, "权限", "Permissions")
 }
 
-@Composable
-private fun timeLabel(key: String): String = when (key) {
-    "all" -> tr("全部时间", "All time")
-    "1h" -> tr("1 小时内", "Last hour")
-    "24h" -> tr("24 小时内", "Last 24h")
-    else -> tr("今天", "Today")
+private fun timeLabelText(key: String, en: Boolean): String = when (key) {
+    "all" -> tri(en, "全部时间", "All time")
+    "1h" -> tri(en, "1 小时内", "Last hour")
+    "24h" -> tri(en, "24 小时内", "Last 24h")
+    else -> tri(en, "今天", "Today")
 }
 
 /**
  * 操作日志页：
- *  - 分类筛选（全部/调用/连接/服务/扫描/权限）+ 仅错误 + 时间范围 + 关键字搜索
- *  - 调用次数统计
- *  - 导出当前筛选结果到公共下载文件夹
+ *  - 搜索框 + 筛选按钮（弹窗里选 分类 / 时间 / 仅错误）+ 导出图标按钮
+ *  - 标题副标题显示条数与各类调用次数统计
+ *  - 有筛选时显示一行激活筛选摘要 + 清除按钮
  *  - 点击日志查看完整内容
  */
 @Composable
@@ -116,6 +122,7 @@ fun LogScreen() {
     var onlyErrors by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var exporting by remember { mutableStateOf(false) }
+    var showFilter by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val filtered = remember(logs, category, timeRange, onlyErrors, query) {
@@ -145,6 +152,34 @@ fun LogScreen() {
         val counts = mutableMapOf<String, Int>()
         logs.forEach { counts[it.category] = (counts[it.category] ?: 0) + 1 }
         counts
+    }
+
+    val filterCount = (if (category != "all") 1 else 0) +
+        (if (timeRange != "all") 1 else 0) +
+        (if (onlyErrors) 1 else 0)
+
+    val activeSummary = buildList {
+        if (category != "all") add(categoryLabelText(category, en))
+        if (timeRange != "all") add(timeLabelText(timeRange, en))
+        if (onlyErrors) add(tri(en, "仅错误", "Errors only"))
+    }.joinToString(" · ")
+
+    val subtitle = buildString {
+        if (filtered.size == logs.size) {
+            append(if (en) "${logs.size} logs" else "${logs.size} 条记录")
+        } else {
+            append(if (en) "${filtered.size} / ${logs.size} logs" else "筛选后 ${filtered.size} / ${logs.size} 条")
+        }
+        append(" · ")
+        append(tri(en, "调用", "calls")).append(" ${stats["调用"] ?: 0}")
+        append(" · ")
+        append(tri(en, "连接", "conn")).append(" ${stats["连接"] ?: 0}")
+        append(" · ")
+        append(tri(en, "服务", "svc")).append(" ${stats["服务"] ?: 0}")
+        append(" · ")
+        append(tri(en, "扫描", "scans")).append(" ${stats["扫描"] ?: 0}")
+        append(" · ")
+        append(tri(en, "权限", "perm")).append(" ${stats["权限"] ?: 0}")
     }
 
     fun buildExportText(): String {
@@ -193,7 +228,7 @@ fun LogScreen() {
     }
 
     Column(Modifier.fillMaxSize()) {
-        // 标题 + 清空
+        // 标题 + 统计 + 清空
         Row(
             Modifier
                 .fillMaxWidth()
@@ -208,13 +243,7 @@ fun LogScreen() {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    if (filtered.size == logs.size) {
-                        if (en) "${logs.size} records · MCP calls / connections / service / scans"
-                        else "${logs.size} 条记录 · MCP 调用 / 连接 / 服务状态 / 扫描"
-                    } else {
-                        if (en) "total ${logs.size} · filtered ${filtered.size}"
-                        else "共 ${logs.size} 条 · 筛选后 ${filtered.size} 条"
-                    },
+                    subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -229,7 +258,7 @@ fun LogScreen() {
             }
         }
 
-        // 搜索 + 导出
+        // 搜索 + 筛选 + 导出
         Row(
             Modifier
                 .fillMaxWidth()
@@ -245,79 +274,49 @@ fun LogScreen() {
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
             )
-            Spacer(Modifier.width(8.dp))
-            OutlinedButton(
+            IconButton(onClick = { showFilter = true }) {
+                BadgedBox(
+                    badge = { if (filterCount > 0) Badge { Text("$filterCount") } },
+                ) {
+                    Icon(Icons.Default.Tune, tr("筛选", "Filter"))
+                }
+            }
+            IconButton(
                 onClick = {
                     val needPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
                         context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
                     if (needPermission) writePermission.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE) else doExport()
                 },
                 enabled = filtered.isNotEmpty() && !exporting,
-            ) { Text(if (exporting) tr("导出中…", "Exporting…") else tr("导出", "Export")) }
-        }
-
-        // 分类筛选
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            CATEGORY_KEYS.forEach { key ->
-                FilterChip(
-                    selected = category == key,
-                    onClick = { category = key },
-                    label = { Text(categoryLabel(key)) },
-                )
-            }
-            FilterChip(
-                selected = onlyErrors,
-                onClick = { onlyErrors = !onlyErrors },
-                label = { Text(tr("仅错误", "Errors only")) },
-            )
-        }
-
-        // 时间筛选
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            TIME_KEYS.forEach { key ->
-                FilterChip(
-                    selected = timeRange == key,
-                    onClick = { timeRange = key },
-                    label = { Text(timeLabel(key)) },
-                )
-            }
-        }
-
-        // 统计
-        if (logs.isNotEmpty()) {
-            val statsText = buildString {
-                append(tr("统计", "Stats"))
-                append(" · ")
-                val order = listOf(
-                    "调用" to tr("调用", "calls"),
-                    "连接" to tr("连接", "connections"),
-                    "服务" to tr("服务", "service"),
-                    "扫描" to tr("扫描", "scans"),
-                    "权限" to tr("权限", "permissions"),
-                )
-                order.forEachIndexed { i, (cat, label) ->
-                    if (i > 0) append(" · ")
-                    append("$label ${stats[cat] ?: 0}")
+            ) {
+                if (exporting) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                } else {
+                    Icon(Icons.Default.FileDownload, tr("导出", "Export"))
                 }
             }
-            Text(
-                statsText,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
+        }
+
+        // 激活的筛选摘要
+        if (filterCount > 0) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    tri(en, "筛选：", "Filter: ") + activeSummary,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                TextButton(onClick = {
+                    category = "all"
+                    timeRange = "all"
+                    onlyErrors = false
+                }) { Text(tr("清除筛选", "Clear")) }
+            }
         }
 
         if (logs.isEmpty()) {
@@ -353,6 +352,24 @@ fun LogScreen() {
         }
     }
 
+    // 筛选弹窗
+    if (showFilter) {
+        LogFilterDialog(
+            category = category,
+            timeRange = timeRange,
+            onlyErrors = onlyErrors,
+            onCategory = { category = it },
+            onTime = { timeRange = it },
+            onErrors = { onlyErrors = it },
+            onReset = {
+                category = "all"
+                timeRange = "all"
+                onlyErrors = false
+            },
+            onDismiss = { showFilter = false },
+        )
+    }
+
     selected?.let { entry ->
         LogDetailDialog(
             entry = entry,
@@ -365,6 +382,77 @@ fun LogScreen() {
             },
         )
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LogFilterDialog(
+    category: String,
+    timeRange: String,
+    onlyErrors: Boolean,
+    onCategory: (String) -> Unit,
+    onTime: (String) -> Unit,
+    onErrors: (Boolean) -> Unit,
+    onReset: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val en = LocalEnglish.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("筛选", "Filter")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    tr("分类", "Category"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    CATEGORY_KEYS.forEach { key ->
+                        FilterChip(
+                            selected = category == key,
+                            onClick = { onCategory(key) },
+                            label = { Text(categoryLabelText(key, en)) },
+                        )
+                    }
+                }
+                Text(
+                    tr("时间", "Time range"),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    TIME_KEYS.forEach { key ->
+                        FilterChip(
+                            selected = timeRange == key,
+                            onClick = { onTime(key) },
+                            label = { Text(timeLabelText(key, en)) },
+                        )
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        tr("仅显示错误日志", "Errors only"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Switch(checked = onlyErrors, onCheckedChange = onErrors)
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(tr("完成", "Done")) }
+        },
+        dismissButton = {
+            TextButton(onClick = onReset) { Text(tr("重置", "Reset")) }
+        },
+    )
 }
 
 @Composable

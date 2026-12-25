@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -334,6 +335,7 @@ private fun AppDetailDialog(app: AppInfo, vm: AppListViewModel, onDismiss: () ->
     var signature by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var exporting by remember { mutableStateOf(false) }
+    var permsExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(app.packageName) {
         permissions = vm.loadPermissions(app.packageName)
@@ -362,7 +364,7 @@ private fun AppDetailDialog(app: AppInfo, vm: AppListViewModel, onDismiss: () ->
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-            Column(Modifier.fillMaxSize()) {
+            Column(Modifier.fillMaxSize().navigationBarsPadding()) {
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -454,7 +456,15 @@ private fun AppDetailDialog(app: AppInfo, vm: AppListViewModel, onDismiss: () ->
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             } else {
-                                perms.forEach { (name, dangerous) ->
+                                val sorted = perms.sortedByDescending { it.second }
+                                Text(
+                                    if (en) "Total ${perms.size} · sensitive ${perms.count { it.second }}"
+                                    else "共 ${perms.size} 项 · 敏感 ${perms.count { it.second }} 项",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                val shown = if (permsExpanded) sorted else sorted.take(6)
+                                shown.forEach { (name, dangerous) ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         if (dangerous) {
                                             Text(
@@ -474,6 +484,18 @@ private fun AppDetailDialog(app: AppInfo, vm: AppListViewModel, onDismiss: () ->
                                             name,
                                             style = MaterialTheme.typography.bodySmall,
                                             fontFamily = FontFamily.Monospace,
+                                        )
+                                    }
+                                }
+                                if (sorted.size > 6) {
+                                    TextButton(
+                                        onClick = { permsExpanded = !permsExpanded },
+                                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                                    ) {
+                                        Text(
+                                            if (permsExpanded) tr("收起 ▲", "Collapse ▲")
+                                            else if (en) "Show all ${sorted.size} permissions ▼"
+                                            else "展开全部 ${sorted.size} 项 ▼",
                                         )
                                     }
                                 }
