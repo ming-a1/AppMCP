@@ -66,8 +66,8 @@ fun McpScreen(vm: AppListViewModel) {
     val context = LocalContext.current
     val en = LocalEnglish.current
     val state by ServerBus.state.collectAsState()
-    var port by remember { mutableStateOf(McpService.DEFAULT_PORT.toString()) }
-    var token by remember { mutableStateOf("") }
+    var port by remember { mutableStateOf(if (state.running) state.port.toString() else McpService.DEFAULT_PORT.toString()) }
+    var token by remember { mutableStateOf(if (state.running) state.token else "") }
     var showQr by remember { mutableStateOf(false) }
     var pendingStart by remember { mutableStateOf(false) }
 
@@ -85,7 +85,9 @@ fun McpScreen(vm: AppListViewModel) {
     val ip = state.lanIp
     val base = if (ip != null) "http://$ip:${state.port}" else null
     val hostPlaceholder = if (en) "http://PHONE_IP:8765" else "http://手机IP:8765"
-    val tokenSuffix = if (token.isNotBlank()) "?token=$token" else ""
+    // 服务器运行中时以服务端实际令牌为准（App 重启后输入框为空，但旧令牌仍生效）
+    val effectiveToken = if (state.running) state.token else token
+    val tokenSuffix = if (effectiveToken.isNotBlank()) "?token=$effectiveToken" else ""
 
     Column(
         Modifier
@@ -138,9 +140,9 @@ fun McpScreen(vm: AppListViewModel) {
                         fontFamily = FontFamily.Monospace,
                         textAlign = TextAlign.Center,
                     )
-                    if (token.isNotBlank()) {
+                    if (effectiveToken.isNotBlank()) {
                         Text(
-                            if (en) "Token: $token" else "鉴权令牌：$token",
+                            if (en) "Token: $effectiveToken" else "鉴权令牌：$effectiveToken",
                             fontFamily = FontFamily.Monospace,
                             textAlign = TextAlign.Center,
                         )
