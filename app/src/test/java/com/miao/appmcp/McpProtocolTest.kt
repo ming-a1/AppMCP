@@ -10,6 +10,7 @@ import com.miao.appmcp.mcp.parseRequest
 import com.miao.appmcp.mcp.rpcError
 import com.miao.appmcp.mcp.rpcResult
 import com.miao.appmcp.mcp.stringParam
+import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -50,9 +51,11 @@ class McpProtocolTest {
         registry = ToolRegistry(listOf(echoTool)),
     )
 
+    private fun call(request: JsonRpcRequest): JsonObject? = runBlocking { protocol.handle(request) }
+
     @Test
     fun `initialize returns server info and capabilities`() {
-        val resp = protocol.handle(JsonRpcRequest(id = JsonPrimitive(1), method = "initialize"))
+        val resp = call(JsonRpcRequest(id = JsonPrimitive(1), method = "initialize"))
         assertNotNull(resp)
         val result = resp!!["result"]!!.jsonObject
         assertEquals(McpProtocol.PROTOCOL_VERSION, result["protocolVersion"]!!.jsonPrimitive.content)
@@ -63,7 +66,7 @@ class McpProtocolTest {
 
     @Test
     fun `tools list exposes registered tools`() {
-        val resp = protocol.handle(JsonRpcRequest(id = JsonPrimitive("abc"), method = "tools/list"))
+        val resp = call(JsonRpcRequest(id = JsonPrimitive("abc"), method = "tools/list"))
         val tools = resp!!["result"]!!.jsonObject["tools"]!!.jsonArray
         assertEquals(1, tools.size)
         assertEquals("echo", tools[0].jsonObject["name"]!!.jsonPrimitive.content)
@@ -73,7 +76,7 @@ class McpProtocolTest {
 
     @Test
     fun `tools call returns content`() {
-        val resp = protocol.handle(
+        val resp = call(
             JsonRpcRequest(
                 id = JsonPrimitive(2),
                 method = "tools/call",
@@ -90,7 +93,7 @@ class McpProtocolTest {
 
     @Test
     fun `unknown tool returns invalid params error`() {
-        val resp = protocol.handle(
+        val resp = call(
             JsonRpcRequest(
                 id = JsonPrimitive(3),
                 method = "tools/call",
@@ -103,26 +106,32 @@ class McpProtocolTest {
 
     @Test
     fun `unknown method returns method not found`() {
-        val resp = protocol.handle(JsonRpcRequest(id = JsonPrimitive(4), method = "nope/nope"))
+        val resp = call(JsonRpcRequest(id = JsonPrimitive(4), method = "nope/nope"))
         val error = resp!!["error"]!!.jsonObject
         assertEquals(JsonRpcError.METHOD_NOT_FOUND, error["code"]!!.jsonPrimitive.content.toInt())
     }
 
     @Test
     fun `notification gets no response`() {
-        assertNull(protocol.handle(JsonRpcRequest(id = null, method = "notifications/initialized")))
-        assertNull(protocol.handle(JsonRpcRequest(id = null, method = "initialized")))
+        assertNull(call(JsonRpcRequest(id = null, method = "notifications/initialized")))
+        assertNull(call(JsonRpcRequest(id = null, method = "initialized")))
+    }
+
+    @Test
+    fun `unknown notification gets no response`() {
+        assertNull(call(JsonRpcRequest(id = null, method = "nope/nope")))
+        assertNull(call(JsonRpcRequest(id = null, method = "tools/call")))
     }
 
     @Test
     fun `ping returns empty result`() {
-        val resp = protocol.handle(JsonRpcRequest(id = JsonPrimitive(5), method = "ping"))
+        val resp = call(JsonRpcRequest(id = JsonPrimitive(5), method = "ping"))
         assertTrue(resp!!["result"]!!.jsonObject.isEmpty())
     }
 
     @Test
     fun `initialize echoes supported protocol version`() {
-        val resp = protocol.handle(
+        val resp = call(
             JsonRpcRequest(
                 id = JsonPrimitive(6),
                 method = "initialize",
@@ -133,7 +142,7 @@ class McpProtocolTest {
         assertEquals("2025-03-26", result["protocolVersion"]!!.jsonPrimitive.content)
         assertTrue(result.containsKey("instructions"))
 
-        val unknown = protocol.handle(
+        val unknown = call(
             JsonRpcRequest(
                 id = JsonPrimitive(7),
                 method = "initialize",

@@ -73,8 +73,8 @@ Claude Code：`claude mcp add --transport http android-apps http://192.168.1.100
 | `app_detail` | 按包名查单个应用详情（大小构成、安装时间、SDK、分类等） | `package_name`（必填） |
 | `app_search` | 按名称或包名模糊搜索（最多 20 条） | `query`（必填） |
 | `storage_overview` | 存储概览：应用数、总占用、Top N 最大应用 | `top_n`（默认 10） |
-| `app_launch` | 启动指定应用 | `package_name`（必填） |
-| `apk_export` | 导出 APK 到公共下载文件夹（Download/） | `package_name`（必填） |
+| `app_launch` | 启动指定应用（Android 10+ 后台启动需「显示在其他应用上层」权限） | `package_name`（必填） |
+| `apk_export` | 导出 APK（含 split APK）到公共下载文件夹（Download/） | `package_name`（必填） |
 | `app_permissions` | 查询应用申请的权限（标注敏感权限） | `package_name`（必填） |
 | `device_info` | 设备信息：机型、系统、屏幕、内存、存储、电池、网络、IP | 无 |
 

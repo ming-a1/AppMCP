@@ -18,8 +18,6 @@ import io.ktor.server.routing.delete
 import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import java.util.concurrent.ConcurrentHashMap
@@ -93,7 +91,7 @@ class McpServer(
         routing {
             get("/health") {
                 call.respondText(
-                    "AppMCP MCP server OK | port=$port | tools=8",
+                    "AppMCP MCP server OK | port=$port | tools=${protocol.toolCount()}",
                     ContentType.Text.Plain,
                 )
             }
@@ -108,7 +106,7 @@ class McpServer(
                     )
                     return@post
                 }
-                val responses = withContext(Dispatchers.Default) { handleBatch(body) }
+                val responses = handleBatch(body)
                 when {
                     responses.isEmpty() ->
                         // 通知类请求：202 Accepted，无正文（符合规范）
@@ -170,7 +168,7 @@ class McpServer(
                         ContentType.Application.Json, HttpStatusCode.NotFound,
                     )
                 val body = call.receiveText()
-                val responses = withContext(Dispatchers.Default) { handleBatch(body) }
+                val responses = handleBatch(body)
                 responses.forEach { resp ->
                     session.queue.offer(McpJson.encodeToString(JsonObject.serializer(), resp))
                 }
@@ -182,7 +180,7 @@ class McpServer(
     // ----------------------------------------------------------------- helpers
 
     /** 解析并处理单条或批量 JSON-RPC；通知类请求返回空列表。 */
-    private fun handleBatch(body: String): List<JsonObject> {
+    private suspend fun handleBatch(body: String): List<JsonObject> {
         val trimmed = body.trim()
         if (trimmed.isEmpty()) {
             return listOf(rpcError(null, JsonRpcError.INVALID_REQUEST, "空请求"))
@@ -201,7 +199,11 @@ class McpServer(
         if (requests.isEmpty()) {
             return listOf(rpcError(null, JsonRpcError.INVALID_REQUEST, "请求列表为空"))
         }
-        return requests.mapNotNull { protocol.handle(it) }
+        val responses = ArrayList<JsonObject>(requests.size)
+        for (req in requests) {
+            protocol.handle(req)?.let { responses.add(it) }
+        }
+        return responses
     }
 
     private suspend fun unauthorized(call: ApplicationCall) {

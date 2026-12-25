@@ -112,6 +112,7 @@ class McpServerTest {
         val (healthCode, healthBody) = get("$base/health")
         assertEquals(200, healthCode)
         assertTrue(healthBody.contains("OK"))
+        assertTrue(healthBody.contains("tools=1"))
 
         // initialize
         val (initCode, initBody) = post(
@@ -150,6 +151,14 @@ class McpServerTest {
         )
         assertEquals(202, notifCode)
         assertEquals("", notifBody)
+
+        // 未知通知也不应返回错误（没有 id 就不回应）
+        val (unknownNotifCode, unknownNotifBody) = post(
+            "$base/mcp",
+            """{"jsonrpc":"2.0","method":"nope/nope"}""",
+        )
+        assertEquals(202, unknownNotifCode)
+        assertEquals("", unknownNotifBody)
 
         // GET /mcp：不支持推送，405
         val (getCode, _) = get("$base/mcp")

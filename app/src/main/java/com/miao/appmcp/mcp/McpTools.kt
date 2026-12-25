@@ -10,6 +10,7 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
+import android.provider.Settings
 import com.miao.appmcp.data.AppInfo
 import com.miao.appmcp.data.AppRepository
 import com.miao.appmcp.data.Format
@@ -53,15 +54,22 @@ object McpTools {
     @Volatile
     private var cachedApps: List<AppInfo> = emptyList()
 
+    @Volatile
+    private var cacheTime: Long = 0L
+
+    /** 缓存有效期：超过后下次查询会重新扫描（避免装/卸应用后一直查到旧数据）。 */
+    private const val CACHE_TTL_MS = 30_000L
+
     fun updateCache(apps: List<AppInfo>) {
         cachedApps = apps
+        cacheTime = System.currentTimeMillis()
     }
 
     fun build(repository: AppRepository, context: Context): ToolRegistry = ToolRegistry(
         listOf(
             appListTool(repository),
             appDetailTool(repository),
-            appSearchTool(),
+            appSearchTool(repository),
             storageOverviewTool(repository),
             appLaunchTool(context),
             apkExportTool(repository, context),
@@ -74,7 +82,7 @@ object McpTools {
 
     private fun appListTool(repo: AppRepository) = McpTool(
         name = "app_list",
-        description = "列出设备上已安装的应用。可按 system/user 过滤、排序与分页。返回应用名、包名、版本与完整大小。",
+        description = "列出设备上已安装的应用。可按 system/user 过滤、排序与分页。返回应用名、包名、版本与完整大小。List installed apps with filter/sort/pagination; returns name, package, version and full size.",
         inputSchema = schema(
             required = emptyList(),
             strProp("filter", "过滤范围：all（默认）| user（仅用户应用）| system（仅系统应用）"),
@@ -111,7 +119,7 @@ object McpTools {
 
     private fun appDetailTool(repo: AppRepository) = McpTool(
         name = "app_detail",
-        description = "按包名查询单个应用的详细信息（版本、大小构成 APK/数据/缓存、安装时间、SDK 等）。",
+        description = "按包名查询单个应用的详细信息（版本、大小构成 APK/数据/缓存、安装时间、SDK 等）。Get full details of one app by package name.",
         inputSchema = schema(
             required = listOf("package_name"),
             strProp("package_name", "应用包名，例如 com.tencent.mm"),
@@ -124,9 +132,9 @@ object McpTools {
         textResult(appJson(app))
     }
 
-    private fun appSearchTool() = McpTool(
+    private fun appSearchTool(repo: AppRepository) = McpTool(
         name = "app_search",
-        description = "按名称或包名模糊搜索应用（大小写不敏感，最多返回 20 条）。",
+        description = "按名称或包名模糊搜索应用（大小写不敏感，最多返回 20 条）。Fuzzy search apps by name or package (case-insensitive, max 20).",
         inputSchema = schema(
             required = listOf("query"),
             strProp("query", "搜索关键词，例如 微信、chrome"),
@@ -134,7 +142,8 @@ object McpTools {
     ) { args ->
         val q = args.stringParam("query")?.trim()
             ?: throw IllegalArgumentException("缺少参数 query")
-        val hits = cachedApps.filter {
+        val apps = ensureFresh(repo)
+        val hits = apps.filter {
             it.appName.contains(q, ignoreCase = true) ||
                 it.packageName.contains(q, ignoreCase = true)
         }.take(20)
@@ -147,7 +156,7 @@ object McpTools {
 
     private fun storageOverviewTool(repo: AppRepository) = McpTool(
         name = "storage_overview",
-        description = "设备存储概览：应用总数、用户/系统应用数、总占用与 Top N 最大应用。",
+        description = "设备存储概览：应用总数、用户/系统应用数、总占用与 Top N 最大应用。Storage overview: app counts, total usage and Top N largest apps.",
         inputSchema = schema(
             required = emptyList(),
             intProp("top_n", "Top 列表长度，默认 10"),
@@ -161,45 +170,96 @@ object McpTools {
 
     private fun appLaunchTool(ctx: Context) = McpTool(
         name = "app_launch",
-        description = "启动指定包名的应用（打开其主界面）。",
+        description = "启动指定包名的应用（打开其主界面）。Android 10+ 后台启动需要「显示在其他应用上层」权限。Launch an app's main screen; background launches on Android 10+ need the overlay permission.",
         inputSchema = schema(required = listOf("package_name"), strProp("package_name", "应用包名")),
     ) { args ->
         val pkg = args.stringParam("package_name") ?: throw IllegalArgumentException("缺少参数 package_name")
         val intent = ctx.packageManager.getLaunchIntentForPackage(pkg)
             ?: throw IllegalArgumentException("找不到可启动的应用或它没有启动界面: $pkg")
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        ctx.startActivity(intent)
-        textResult(buildJsonObject {
-            put("launched", true)
-            put("packageName", pkg)
-        })
+        val failure = runCatching { ctx.startActivity(intent) }.exceptionOrNull()
+        if (failure != null) {
+            textResult(buildJsonObject {
+                put("launched", false)
+                put("blocked", true)
+                put("packageName", pkg)
+                put("reason", failure.message ?: "startActivity 失败")
+                put("hint", "给 AppMCP 开启「显示在其他应用上层」权限后再试，或手动从桌面打开")
+            })
+        } else {
+            textResult(buildJsonObject {
+                put("launched", true)
+                put("packageName", pkg)
+                if (!Settings.canDrawOverlays(ctx)) {
+                    put(
+                        "warning",
+                        "Android 10+ 后台启动可能被系统拦截；如应用没有拉起，请给 AppMCP 开启「显示在其他应用上层」权限",
+                    )
+                }
+            })
+        }
     }
 
     private fun apkExportTool(repo: AppRepository, ctx: Context) = McpTool(
         name = "apk_export",
-        description = "把已安装应用的 APK 导出到公共下载文件夹（Download/），返回保存路径与大小。",
+        description = "把已安装应用的 APK 导出到公共下载文件夹（Download/），返回保存路径与大小；split APK 会一并导出。Export installed APK(s) to public Downloads (split APKs included).",
         inputSchema = schema(required = listOf("package_name"), strProp("package_name", "应用包名")),
     ) { args ->
         val pkg = args.stringParam("package_name") ?: throw IllegalArgumentException("缺少参数 package_name")
         val app = repo.findByPackage(pkg) ?: throw IllegalArgumentException("未找到应用: $pkg")
-        val src = File(app.apkPath)
-        if (!src.exists()) throw IllegalArgumentException("APK 文件不存在: ${app.apkPath}")
-        val safeName = "${app.appName}-${app.versionName}.apk"
+        val base = File(app.apkPath)
+        if (!base.exists()) throw IllegalArgumentException("APK 文件不存在: ${app.apkPath}")
+        val splitDirs = runCatching {
+            ctx.packageManager.getApplicationInfo(pkg, 0).splitSourceDirs
+        }.getOrNull()
+        val splitFiles = splitDirs.orEmpty().map { File(it) }.filter { it.exists() }
+        val sources = (listOf(base) + splitFiles).distinctBy { it.absolutePath }
+        val safeBase = "${app.appName}-${app.versionName}"
             .replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_")
-        val size = src.inputStream().use { input ->
-            PublicDownloads.write(ctx, safeName, PublicDownloads.MIME_APK, input)
+
+        var total = 0L
+        var baseBytes = 0L
+        var baseName = ""
+        val filesJson = buildJsonArray {
+            sources.forEachIndexed { index, file ->
+                val suffix = if (index == 0) "" else "-" + file.name.removeSuffix(".apk")
+                val name = "$safeBase$suffix.apk".replace(Regex("[\\\\/:*?\"<>|\\s]+"), "_")
+                val size = file.inputStream().use { input ->
+                    PublicDownloads.write(ctx, name, PublicDownloads.MIME_APK, input)
+                }
+                total += size
+                if (index == 0) {
+                    baseName = name
+                    baseBytes = size
+                }
+                add(buildJsonObject {
+                    put("path", "Download/$name")
+                    put("name", name)
+                    put("bytes", size)
+                    put("human", Format.bytes(size))
+                    put("split", index != 0)
+                })
+            }
         }
         textResult(buildJsonObject {
             put("exported", true)
-            put("path", "Download/$safeName")
-            put("bytes", size)
-            put("human", Format.bytes(size))
+            put("packageName", pkg)
+            put("path", "Download/$baseName")
+            put("bytes", baseBytes)
+            put("human", Format.bytes(baseBytes))
+            put("count", sources.size)
+            put("totalBytes", total)
+            put("totalHuman", Format.bytes(total))
+            putJsonArray("files") { addAll(filesJson) }
+            if (splitFiles.isNotEmpty()) {
+                put("note", "该应用包含 split APK，安装时需同时使用全部导出文件（如 adb install-multiple 或支持 split 的安装器）")
+            }
         })
     }
 
     private fun appPermissionsTool(repo: AppRepository) = McpTool(
         name = "app_permissions",
-        description = "查询指定应用申请的权限列表（标注危险权限）。",
+        description = "查询指定应用申请的权限列表（标注危险权限）。List permissions requested by an app, with dangerous ones flagged.",
         inputSchema = schema(required = listOf("package_name"), strProp("package_name", "应用包名")),
     ) { args ->
         val pkg = args.stringParam("package_name") ?: throw IllegalArgumentException("缺少参数 package_name")
@@ -220,7 +280,7 @@ object McpTools {
 
     private fun deviceInfoTool(ctx: Context) = McpTool(
         name = "device_info",
-        description = "设备信息：机型、系统版本、屏幕分辨率、内存、存储、电池、网络、局域网 IP。",
+        description = "设备信息：机型、系统版本、屏幕分辨率、内存、存储、电池、网络、局域网 IP。Device info: model, OS, screen, memory, storage, battery, network, LAN IP.",
         inputSchema = schema(required = emptyList()),
     ) { _ ->
         textResult(deviceInfoJson(ctx))
@@ -267,9 +327,12 @@ object McpTools {
 
     // ----------------------------------------------------------------- helpers
 
-    /** 若 UI 从未扫描过（如服务单独启动），就地扫描一次并缓存。 */
+    /** 缓存为空或超过 TTL（30 秒）时重新扫描并更新缓存。 */
     private fun ensureFresh(repo: AppRepository): List<AppInfo> {
-        if (cachedApps.isEmpty()) updateCache(repo.scan())
+        val now = System.currentTimeMillis()
+        if (cachedApps.isEmpty() || now - cacheTime > CACHE_TTL_MS) {
+            updateCache(repo.scan())
+        }
         return cachedApps
     }
 

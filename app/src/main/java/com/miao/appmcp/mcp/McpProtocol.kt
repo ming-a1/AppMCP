@@ -1,6 +1,8 @@
 package com.miao.appmcp.mcp
 
 import com.miao.appmcp.util.LogStore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
@@ -20,7 +22,10 @@ class McpProtocol(
 ) {
 
     /** 处理一条请求，返回应答（通知类请求返回 null）。 */
-    fun handle(request: JsonRpcRequest): JsonObject? = when (request.method) {
+    suspend fun handle(request: JsonRpcRequest): JsonObject? {
+        // JSON-RPC 通知（没有 id）按规范不应有任何回应
+        if (request.id == null) return null
+        return when (request.method) {
         "initialize" -> {
             logInitialize(request)
             val requested = request.params?.stringParam("protocolVersion")
@@ -38,7 +43,8 @@ class McpProtocol(
         })
         "resources/read" -> rpcError(request.id, JsonRpcError.INVALID_PARAMS, "本服务器未提供 resources")
         "logging/setLevel" -> rpcResult(request.id, buildJsonObject { })
-        else -> rpcError(request.id, JsonRpcError.METHOD_NOT_FOUND, "未知方法: ${request.method}")
+            else -> rpcError(request.id, JsonRpcError.METHOD_NOT_FOUND, "未知方法: ${request.method}")
+        }
     }
 
     private fun keyOf(method: String): String = when (method) {
@@ -89,7 +95,7 @@ class McpProtocol(
         }
     }
 
-    private fun toolsCall(request: JsonRpcRequest): JsonObject {
+    private suspend fun toolsCall(request: JsonRpcRequest): JsonObject {
         val params = request.params ?: return rpcError(
             request.id, JsonRpcError.INVALID_PARAMS, "缺少 params",
         )
@@ -99,7 +105,8 @@ class McpProtocol(
             ?: return rpcError(request.id, JsonRpcError.INVALID_PARAMS, "未注册的工具: $name")
         val args = params["arguments"] as? JsonObject ?: JsonObject(emptyMap())
         val startedAt = System.currentTimeMillis()
-        return runCatching { tool.call(args) }
+        // 工具里全是阻塞 IO（扫描、复制 APK），挪到 IO 调度器，避免占满 Ktor 线程
+        return runCatching { withContext(Dispatchers.IO) { tool.call(args) } }
             .fold(
                 onSuccess = { content ->
                     val cost = System.currentTimeMillis() - startedAt
@@ -140,6 +147,9 @@ class McpProtocol(
         runCatching {
             result["content"]?.jsonArray?.firstOrNull()?.jsonObject?.get("text")?.jsonPrimitive?.content
         }.getOrNull().orEmpty()
+
+    /** 当前注册的工具数量（给 /health 等展示用）。 */
+    fun toolCount(): Int = registry.tools().size
 
     companion object {
         const val PROTOCOL_VERSION = "2024-11-05"
