@@ -11,6 +11,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,10 +33,13 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,15 +58,23 @@ import androidx.compose.ui.unit.dp
 import com.miao.appmcp.R
 import com.miao.appmcp.data.Format
 import com.miao.appmcp.update.UpdateManager
+import com.miao.appmcp.util.AppSettings
 
-/** 关于页：应用信息、应用内更新（检查 / 下载到公共下载文件夹 / 安装，带进度）、功能说明、仓库链接。 */
+/**
+ * 关于与设置（合并页）：
+ *  - 应用信息 / 应用内更新（检查 · 下载到公共下载文件夹 · 进度 · 安装）
+ *  - 外观（深色模式 / Material You 动态取色）、语言（跟随系统/简体中文/English）
+ *  - 更新设置（自动检查 / 静默下载）、引导（重新查看）、功能说明、GitHub 仓库
+ */
 @Composable
 fun AboutScreen() {
     val context = LocalContext.current
     val en = LocalEnglish.current
+    val settings by AppSettings.state.collectAsState()
     val state by UpdateManager.state.collectAsState()
     val versionName = remember { UpdateManager.currentVersion(context) }
     val versionCode = remember { UpdateManager.currentVersionCode(context) }
+    val sdkAtLeast12 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     // 首次进入自动检查一次（已有结果/正在检查时不重复）
     LaunchedEffect(Unit) {
@@ -101,7 +113,7 @@ fun AboutScreen() {
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            tr("关于", "About"),
+            tr("关于与设置", "About & settings"),
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
         )
@@ -329,6 +341,88 @@ fun AboutScreen() {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+
+                // 自动更新设置
+                HorizontalDivider()
+                SwitchRow(
+                    title = tr("自动检查更新", "Auto check for updates"),
+                    desc = tr("每次打开应用时检查（每天最多一次）", "Check on app launch (at most once a day)"),
+                    checked = settings.autoCheckUpdate,
+                    enabled = true,
+                ) { checked -> AppSettings.set { it.copy(autoCheckUpdate = checked) } }
+                SwitchRow(
+                    title = tr("静默下载更新", "Auto download updates"),
+                    desc = tr(
+                        "发现新版本后自动下载到公共下载文件夹（需已允许安装未知应用）",
+                        "Download new versions automatically to public Downloads (needs install permission)",
+                    ),
+                    checked = settings.autoDownloadUpdate,
+                    enabled = true,
+                ) { checked -> AppSettings.set { it.copy(autoDownloadUpdate = checked) } }
+            }
+        }
+
+        // ---------------- 外观
+        Card(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SectionText(tr("外观", "Appearance"))
+                Text(tr("主题模式", "Theme mode"), style = MaterialTheme.typography.bodyMedium)
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ThemeChip("system", tr("跟随系统", "Follow system"), settings.themeMode)
+                    ThemeChip("light", tr("浅色", "Light"), settings.themeMode)
+                    ThemeChip("dark", tr("深色", "Dark"), settings.themeMode)
+                }
+                SwitchRow(
+                    title = tr("动态取色（Material You）", "Dynamic color (Material You)"),
+                    desc = if (sdkAtLeast12) tr("跟随壁纸取色（Android 12+）", "Colors from wallpaper (Android 12+)")
+                    else tr("需要 Android 12 及以上", "Requires Android 12+"),
+                    checked = settings.dynamicColor && sdkAtLeast12,
+                    enabled = sdkAtLeast12,
+                ) { checked -> AppSettings.set { it.copy(dynamicColor = checked) } }
+            }
+        }
+
+        // ---------------- 语言
+        Card(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                SectionText(tr("语言", "Language"))
+                Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    LanguageChip("system", tr("跟随系统", "System"), settings.language)
+                    LanguageChip("zh", "简体中文", settings.language)
+                    LanguageChip("en", "English", settings.language)
+                }
+            }
+        }
+
+        // ---------------- 引导
+        Card(Modifier.fillMaxWidth()) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SectionText(tr("引导", "Onboarding"))
+                OutlinedButton(
+                    onClick = { AppSettings.set { it.copy(onboardingDone = false) } },
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text(tr("重新查看首次启动引导", "Show onboarding again")) }
             }
         }
 
@@ -404,6 +498,16 @@ fun AboutScreen() {
 }
 
 @Composable
+private fun SectionText(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.primary,
+    )
+}
+
+@Composable
 private fun FeatureRow(title: String, desc: String) {
     Column {
         Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
@@ -412,5 +516,45 @@ private fun FeatureRow(title: String, desc: String) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun ThemeChip(value: String, label: String, current: String) {
+    FilterChip(
+        selected = current == value,
+        onClick = { AppSettings.set { it.copy(themeMode = value) } },
+        label = { Text(label) },
+    )
+}
+
+@Composable
+private fun LanguageChip(value: String, label: String, current: String) {
+    FilterChip(
+        selected = current == value,
+        onClick = { AppSettings.set { it.copy(language = value) } },
+        label = { Text(label) },
+    )
+}
+
+@Composable
+private fun SwitchRow(
+    title: String,
+    desc: String,
+    checked: Boolean,
+    enabled: Boolean,
+    onToggle: (Boolean) -> Unit,
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyMedium)
+            Text(
+                desc,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(checked = checked, onCheckedChange = onToggle, enabled = enabled)
     }
 }

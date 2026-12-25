@@ -40,7 +40,6 @@ import com.miao.appmcp.ui.LocalEnglish
 import com.miao.appmcp.ui.LogScreen
 import com.miao.appmcp.ui.McpScreen
 import com.miao.appmcp.ui.OnboardingScreen
-import com.miao.appmcp.ui.SettingsScreen
 import com.miao.appmcp.ui.tr
 import com.miao.appmcp.update.UpdateManager
 import com.miao.appmcp.util.AppSettings
@@ -176,12 +175,6 @@ private fun AppRoot(vm: AppListViewModel) {
                     icon = { Icon(Icons.Default.Info, null) },
                     label = { Text(tr("关于", "About")) },
                 )
-                NavigationBarItem(
-                    selected = tab == 4,
-                    onClick = { tab = 4 },
-                    icon = { Icon(Icons.Default.Settings, null) },
-                    label = { Text(tr("设置", "Settings")) },
-                )
             }
         },
     ) { padding ->
@@ -190,8 +183,7 @@ private fun AppRoot(vm: AppListViewModel) {
                 0 -> AppListScreen(vm)
                 1 -> McpScreen(vm)
                 2 -> LogScreen()
-                3 -> AboutScreen()
-                else -> SettingsScreen()
+                else -> AboutScreen()
             }
         }
     }

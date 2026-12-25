@@ -42,8 +42,9 @@ class ToolRegistry(private val tools: List<McpTool>) {
 }
 
 /**
- * 本应用的 MCP 工具集合（4 个）：
- *  app_list / app_detail / app_search / storage_overview。
+ * 本应用的 MCP 工具集合（8 个）：
+ *  app_list / app_detail / app_search / storage_overview /
+ *  app_launch / apk_export / app_permissions / device_info。
  *
  * 缓存上一次扫描结果，避免每次调用都全盘扫描（扫描是 O(N×目录大小) 的 IO）。
  */
@@ -66,7 +67,6 @@ object McpTools {
             apkExportTool(repository, context),
             appPermissionsTool(repository),
             deviceInfoTool(context),
-            appCleanCacheTool(context),
         ),
     )
 
@@ -264,30 +264,6 @@ object McpTools {
             put("lanIp", Net.lanIp() ?: "")
         }
     }
-
-    private fun appCleanCacheTool(ctx: Context) = McpTool(
-        name = "app_clean_cache",
-        description = "清理指定应用的缓存。受 Android 限制，仅能清理本应用（com.miao.appmcp）的缓存；其它应用会返回系统限制说明。",
-        inputSchema = schema(required = listOf("package_name"), strProp("package_name", "应用包名")),
-    ) { args ->
-        val pkg = args.stringParam("package_name") ?: throw IllegalArgumentException("缺少参数 package_name")
-        if (pkg != ctx.packageName) {
-            throw IllegalArgumentException(
-                "Android 限制：普通应用无法清理其它应用的缓存，可在系统「应用信息 → 存储」中手动清理；本工具只对本应用有效",
-            )
-        }
-        val before = cacheSizeOf(ctx)
-        ctx.cacheDir.listFiles()?.forEach { it.deleteRecursively() }
-        val after = cacheSizeOf(ctx)
-        textResult(buildJsonObject {
-            put("packageName", pkg)
-            put("freedBytes", before - after)
-            put("freedHuman", Format.bytes(before - after))
-        })
-    }
-
-    private fun cacheSizeOf(ctx: Context): Long =
-        ctx.cacheDir.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
 
     // ----------------------------------------------------------------- helpers
 

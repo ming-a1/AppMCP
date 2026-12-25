@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.dp
 import com.miao.appmcp.service.McpService
 import com.miao.appmcp.service.ServerBus
 
-/** MCP 服务控制页（二维码接入 + 9 个工具说明 + 双语）。 */
+/** MCP 服务控制页（二维码接入 + 8 个工具说明 + 双语）。 */
 @Composable
 fun McpScreen(vm: AppListViewModel) {
     val context = LocalContext.current
@@ -219,7 +219,7 @@ fun McpScreen(vm: AppListViewModel) {
         )
 
         // ---- 工具说明
-        SectionTitle(tr("提供 9 个工具", "9 tools available"))
+        SectionTitle(tr("提供 8 个工具", "8 tools available"))
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 ToolRow("app_list", tr("应用列表（过滤/排序/分页，含完整大小）", "List apps (filter/sort/paging, full size)"))
@@ -230,7 +230,6 @@ fun McpScreen(vm: AppListViewModel) {
                 ToolRow("apk_export", tr("导出 APK 到公共下载文件夹", "Export APK to public Downloads"))
                 ToolRow("app_permissions", tr("查询应用权限（标注敏感）", "List app permissions (flag sensitive)"))
                 ToolRow("device_info", tr("设备/存储/电池/网络信息", "Device/storage/battery/network info"))
-                ToolRow("app_clean_cache", tr("清理本应用缓存", "Clear this app's cache"))
             }
         }
 

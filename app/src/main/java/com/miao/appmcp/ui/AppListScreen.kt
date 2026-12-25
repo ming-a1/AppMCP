@@ -557,14 +557,6 @@ private fun AppDetailDialog(app: AppInfo, vm: AppListViewModel, onDismiss: () ->
                         ) { Text(tr("卸载", "Uninstall")) }
                     }
 
-                    Text(
-                        tr(
-                            "提示：「清理缓存」请点「系统设置」进入应用信息页操作（Android 不允许普通应用清理其它应用缓存）。",
-                            "Tip: use \"Settings\" to clear cache in App info — Android does not allow apps to clear other apps' caches.",
-                        ),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }

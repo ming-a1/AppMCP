@@ -93,7 +93,7 @@ class McpService : Service() {
                 updateNotification(port)
                 LogStore.add(
                     "服务", "MCP 服务器已启动",
-                    "http://${Net.lanIp() ?: "0.0.0.0"}:$port · 工具 9 个",
+                    "http://${Net.lanIp() ?: "0.0.0.0"}:$port · 工具 8 个",
                 )
             }
             .onFailure {
