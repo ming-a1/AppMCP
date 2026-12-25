@@ -228,14 +228,14 @@ object UpdateManager {
         }
     }
 
-    /** 直连 + 常用 GitHub 下载镜像回退（国内网络 github.com 可能连不上）。 */
+    /** 只走 GitHub 加速镜像，不再直连 github.com。 */
     private fun downloadCandidates(url: String): List<String> {
         val mirrors = listOf(
             "https://gh-proxy.com/",
             "https://gh-proxy.org/",
             "https://ghproxy.net/",
         )
-        return listOf(url) + mirrors.map { it + url }
+        return mirrors.map { it + url }
     }
 
     private fun downloadToDownloads(ctx: Context, urls: List<String>, fileName: String): Uri {
@@ -245,7 +245,7 @@ object UpdateManager {
                 _state.update {
                     it.copy(
                         message = if (index == 0) null
-                        else "直连失败，尝试下载镜像 $index/${urls.size - 1}…",
+                        else "加速镜像失败，尝试下一个（${index + 1}/${urls.size}）…",
                     )
                 }
                 return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
