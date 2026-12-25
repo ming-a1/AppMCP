@@ -9,8 +9,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.Button
@@ -138,16 +142,31 @@ fun AboutScreen() {
                 Modifier
                     .fillMaxWidth()
                     .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // 头部：图标 + 标题 + 当前版本
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.SystemUpdate, null, tint = MaterialTheme.colorScheme.primary)
-                    Spacer(Modifier.width(8.dp))
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .background(
+                                MaterialTheme.colorScheme.primaryContainer,
+                                RoundedCornerShape(10.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            Icons.Default.SystemUpdate,
+                            null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
                     Text(
                         "应用更新",
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.primary,
                     )
                     Spacer(Modifier.weight(1f))
                     Text(
@@ -157,31 +176,59 @@ fun AboutScreen() {
                     )
                 }
 
-                if (state.checking) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                // 状态区
+                when {
+                    state.checking -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
                         Text("正在检查更新…", style = MaterialTheme.typography.bodySmall)
                     }
-                }
-
-                if (state.updateAvailable && state.latestVersion != null) {
-                    Text(
-                        "发现新版本 v${state.latestVersion}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    if (state.latestNotes.isNotBlank()) {
-                        Text(
-                            state.latestNotes,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 6,
-                            overflow = TextOverflow.Ellipsis,
+                    state.error != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.ErrorOutline,
+                            null,
+                            tint = MaterialTheme.colorScheme.error,
+                            modifier = Modifier.size(16.dp),
                         )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            state.error ?: "",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    state.updateAvailable -> Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            "发现新版本 v${state.latestVersion}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        if (state.latestNotes.isNotBlank()) {
+                            Text(
+                                state.latestNotes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 6,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                    state.latestVersion != null -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text("已是最新版本", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
 
+                // 下载进度区
                 if (state.downloading) {
                     val fraction = if (state.totalBytes > 0) {
                         (state.downloadedBytes.toFloat() / state.totalBytes).coerceIn(0f, 1f)
@@ -190,28 +237,43 @@ fun AboutScreen() {
                         progress = { fraction },
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "下载中 ${(fraction * 100).toInt()}%",
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "${Format.bytes(state.downloadedBytes)} / ${Format.bytes(state.totalBytes)}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Text(
-                        "下载中 ${(fraction * 100).toInt()}% · ${Format.bytes(state.downloadedBytes)} / ${Format.bytes(state.totalBytes)}",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                    Text(
-                        "保存到公共下载文件夹：Download/${state.fileName}",
+                        "保存到公共下载文件夹 · Download/${state.fileName}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
 
                 if (state.readyToInstall && !state.downloading) {
-                    Text(
-                        "下载完成：Download/${state.fileName}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.CheckCircle,
+                            null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "下载完成，已保存到 Download/${state.fileName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                 }
 
-                state.error?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
                 state.message?.let {
                     Text(
                         it,
@@ -220,20 +282,33 @@ fun AboutScreen() {
                     )
                 }
 
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // 操作按钮行：等宽排布
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     OutlinedButton(
                         onClick = { UpdateManager.checkForUpdate(context) },
                         enabled = !state.checking && !state.downloading,
+                        modifier = Modifier.weight(1f),
                     ) {
                         Text(if (state.checking) "检查中…" else "检查更新")
                     }
                     if (state.updateAvailable) {
                         when {
-                            state.downloading -> Button(onClick = { }, enabled = false) { Text("下载中…") }
-                            state.readyToInstall -> Button(onClick = { UpdateManager.installUpdate(context) }) {
-                                Text("安装更新")
-                            }
-                            else -> Button(onClick = { startDownload() }) { Text("下载更新") }
+                            state.downloading -> Button(
+                                onClick = { },
+                                enabled = false,
+                                modifier = Modifier.weight(1f),
+                            ) { Text("下载中…") }
+                            state.readyToInstall -> Button(
+                                onClick = { UpdateManager.installUpdate(context) },
+                                modifier = Modifier.weight(1f),
+                            ) { Text("安装更新") }
+                            else -> Button(
+                                onClick = { startDownload() },
+                                modifier = Modifier.weight(1f),
+                            ) { Text("下载更新") }
                         }
                     }
                 }

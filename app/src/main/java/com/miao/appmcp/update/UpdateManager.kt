@@ -106,7 +106,7 @@ object UpdateManager {
                         latestUrl = info.apkUrl,
                         latestSize = info.apkSize,
                         error = null,
-                        message = if (newer) null else "已是最新版本",
+                        message = null,
                     )
                 }
             }.onFailure { e ->
@@ -195,7 +195,7 @@ object UpdateManager {
                         downloading = false,
                         readyToInstall = true,
                         savedUri = uri,
-                        message = "已保存到公共下载文件夹：Download/$fileName",
+                        message = null,
                     )
                 }
                 // 下载完成自动调起安装
