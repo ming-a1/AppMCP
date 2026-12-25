@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -31,8 +32,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import com.miao.appmcp.ui.AppListScreen
 import com.miao.appmcp.ui.AppListViewModel
+import com.miao.appmcp.ui.AboutScreen
 import com.miao.appmcp.ui.LogScreen
 import com.miao.appmcp.ui.McpScreen
+import com.miao.appmcp.update.UpdateManager
 import com.miao.appmcp.util.LogStore
 import com.miao.appmcp.util.Perms
 
@@ -61,6 +64,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        UpdateManager.onResume(this)
         val granted = Perms.hasUsageStats(this)
         val wasGranted = lastUsageGranted
         lastUsageGranted = granted
@@ -140,6 +144,12 @@ private fun AppRoot(vm: AppListViewModel) {
                     icon = { Icon(Icons.Default.History, null) },
                     label = { Text("日志") },
                 )
+                NavigationBarItem(
+                    selected = tab == 3,
+                    onClick = { tab = 3 },
+                    icon = { Icon(Icons.Default.Info, null) },
+                    label = { Text("关于") },
+                )
             }
         },
     ) { padding ->
@@ -147,7 +157,8 @@ private fun AppRoot(vm: AppListViewModel) {
             when (tab) {
                 0 -> AppListScreen(vm)
                 1 -> McpScreen(vm)
-                else -> LogScreen()
+                2 -> LogScreen()
+                else -> AboutScreen()
             }
         }
     }

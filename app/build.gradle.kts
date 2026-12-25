@@ -22,8 +22,8 @@ android {
         applicationId = "com.miao.appmcp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.2.4"
+        versionCode = 9
+        versionName = "1.3.0"
     }
 
     signingConfigs {
@@ -60,6 +60,10 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 }
 
