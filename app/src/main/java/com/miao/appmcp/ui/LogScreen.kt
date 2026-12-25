@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -58,6 +60,14 @@ fun LogScreen() {
     val logs by LogStore.logs.collectAsState()
     val timeFormat = remember { SimpleDateFormat("MM-dd HH:mm:ss", Locale.getDefault()) }
     var selected by remember { mutableStateOf<LogEntry?>(null) }
+    var category by remember { mutableStateOf("全部") }
+    var onlyErrors by remember { mutableStateOf(false) }
+    val filtered = remember(logs, category, onlyErrors) {
+        logs.filter { entry ->
+            (category == "全部" || entry.category == category) &&
+                (!onlyErrors || entry.error)
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         // 标题 + 清空按钮
@@ -75,7 +85,11 @@ fun LogScreen() {
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                    "${logs.size} 条记录 · MCP 调用 / 连接 / 服务状态 / 扫描",
+                    if (filtered.size == logs.size) {
+                        "${logs.size} 条记录 · MCP 调用 / 连接 / 服务状态 / 扫描"
+                    } else {
+                        "共 ${logs.size} 条 · 筛选后 ${filtered.size} 条"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -90,10 +104,40 @@ fun LogScreen() {
             }
         }
 
+        // 筛选：分类 + 仅错误
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LOG_CATEGORIES.forEach { c ->
+                FilterChip(
+                    selected = category == c,
+                    onClick = { category = c },
+                    label = { Text(c) },
+                )
+            }
+            FilterChip(
+                selected = onlyErrors,
+                onClick = { onlyErrors = !onlyErrors },
+                label = { Text("仅错误") },
+            )
+        }
+
         if (logs.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text(
                     "暂无日志\n启动服务器并调用工具后会出现在这里",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else if (filtered.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text(
+                    "没有符合筛选条件的日志",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -104,7 +148,7 @@ fun LogScreen() {
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                items(logs, key = { it.id }) { entry ->
+                items(filtered, key = { it.id }) { entry ->
                     LogRow(entry, timeFormat.format(Date(entry.time))) { selected = entry }
                 }
             }
@@ -124,6 +168,8 @@ fun LogScreen() {
         )
     }
 }
+
+private val LOG_CATEGORIES = listOf("全部", "调用", "连接", "服务", "扫描", "权限")
 
 @Composable
 private fun LogRow(entry: LogEntry, timeText: String, onClick: () -> Unit) {
