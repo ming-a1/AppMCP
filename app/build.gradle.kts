@@ -22,8 +22,8 @@ android {
         applicationId = "com.miao.appmcp"
         minSdk = 26
         targetSdk = 35
-        versionCode = 34
-        versionName = "1.7.7"
+        versionCode = 35
+        versionName = "1.7.8"
     }
 
     signingConfigs {

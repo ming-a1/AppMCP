@@ -242,10 +242,26 @@ fun McpScreen(vm: AppListViewModel) {
         }
 
         // ---- 连接地址
-        if (state.running && base != null) {
-            UrlCard(tr("Streamable HTTP（推荐）", "Streamable HTTP (recommended)"), "$base/mcp$tokenSuffix")
-            UrlCard(tr("传统 SSE", "Legacy SSE"), "$base/sse$tokenSuffix")
-            UrlCard(tr("健康检查", "Health check"), "$base/health")
+        if (state.running) {
+            val localBase = "http://127.0.0.1:${state.port}"
+            val sseBase = base ?: localBase
+            UrlCard(tr("本机地址", "Local address"), "$localBase/mcp$tokenSuffix")
+            if (base != null) {
+                UrlCard(tr("局域网地址", "LAN address"), "$base/mcp$tokenSuffix")
+            } else {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Text(tr("局域网地址", "LAN address"), style = MaterialTheme.typography.labelMedium)
+                        Text(
+                            tr("暂无可用局域网地址", "No LAN address available"),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+            UrlCard(tr("传统 SSE", "Legacy SSE"), "$sseBase/sse$tokenSuffix")
+            UrlCard(tr("健康检查", "Health check"), "$sseBase/health")
         }
 
         // ---- 接入配置示例
