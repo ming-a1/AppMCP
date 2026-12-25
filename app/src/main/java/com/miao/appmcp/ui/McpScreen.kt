@@ -59,8 +59,6 @@ import androidx.compose.ui.unit.dp
 import com.miao.appmcp.R
 import com.miao.appmcp.service.McpService
 import com.miao.appmcp.service.ServerBus
-import com.miao.appmcp.tunnel.TunnelManager
-import com.miao.appmcp.util.AppSettings
 
 /** MCP 服务控制页（二维码接入 + 8 个工具说明 + 双语）。 */
 @Composable
@@ -68,8 +66,6 @@ fun McpScreen(vm: AppListViewModel) {
     val context = LocalContext.current
     val en = LocalEnglish.current
     val state by ServerBus.state.collectAsState()
-    val tunnel by TunnelManager.state.collectAsState()
-    val appSettings by AppSettings.state.collectAsState()
     var port by remember { mutableStateOf(McpService.DEFAULT_PORT.toString()) }
     var token by remember { mutableStateOf("") }
     var showQr by remember { mutableStateOf(false) }
@@ -90,10 +86,6 @@ fun McpScreen(vm: AppListViewModel) {
     val base = if (ip != null) "http://$ip:${state.port}" else null
     val hostPlaceholder = if (en) "http://PHONE_IP:8765" else "http://手机IP:8765"
     val tokenSuffix = if (token.isNotBlank()) "?token=$token" else ""
-    val configBase = tunnel.url ?: base ?: hostPlaceholder
-    val fixedToken = appSettings.fixedTunnelToken
-    var showTokenDialog by remember { mutableStateOf(false) }
-    var tokenInput by remember { mutableStateOf("") }
 
     Column(
         Modifier
@@ -253,154 +245,6 @@ fun McpScreen(vm: AppListViewModel) {
             UrlCard(tr("健康检查", "Health check"), "$base/health")
         }
 
-        // ---- 固定域名隧道
-        Card(Modifier.fillMaxWidth()) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painterResource(R.drawable.ic_public),
-                        null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            tr("固定域名隧道", "Fixed-domain tunnel"),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            tr("mcp.zxc123.asia · 稳定不失效", "mcp.zxc123.asia · stable"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = tunnel.starting || tunnel.running,
-                        onCheckedChange = { on ->
-                            if (on) TunnelManager.start(context, state.port) else TunnelManager.stop()
-                        },
-                        enabled = state.running && TunnelManager.isSupported() && fixedToken.isNotBlank(),
-                    )
-                }
-                if (!TunnelManager.isSupported()) {
-                    Text(
-                        tr("当前设备架构不支持内置隧道（仅 arm64）", "This device ABI is not supported (arm64 only)"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                } else if (fixedToken.isBlank()) {
-                    Text(
-                        tr("先配置隧道 Token（点下方按钮粘贴），再打开开关", "Configure a tunnel token first (button below), then turn this on"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else if (!state.running) {
-                    Text(
-                        tr("先启动服务器，再打开此开关", "Start the server first, then turn this on"),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                } else if (state.port != TunnelManager.ingressPort()) {
-                    Text(
-                        tr(
-                            "固定隧道转发目标是 127.0.0.1:${TunnelManager.ingressPort()}，请把服务器端口改为 ${TunnelManager.ingressPort()}（当前 ${state.port}）",
-                            "The fixed tunnel forwards to 127.0.0.1:${TunnelManager.ingressPort()} — set the server port to ${TunnelManager.ingressPort()} (now ${state.port})",
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-                if (tunnel.starting) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        Spacer(Modifier.width(8.dp))
-                        Text(tr("正在连接固定域名隧道…", "Connecting fixed tunnel…"), style = MaterialTheme.typography.bodySmall)
-                    }
-                }
-                tunnel.error?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-                }
-                tunnel.message?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                tunnel.url?.let { pub ->
-                    tunnel.provider?.let { provider ->
-                        Text(
-                            tr("来源：$provider", "Provider: $provider"),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    UrlCard(tr("公网 MCP 地址", "Public MCP URL"), "$pub/mcp$tokenSuffix")
-                    UrlCard(tr("公网 SSE 地址", "Public SSE URL"), "$pub/sse$tokenSuffix")
-                }
-                TextButton(
-                    onClick = {
-                        tokenInput = fixedToken
-                        showTokenDialog = true
-                    },
-                    modifier = Modifier.align(Alignment.End),
-                ) {
-                    Text(
-                        if (fixedToken.isNotBlank()) tr("更换 / 清除固定隧道 Token", "Change / clear tunnel token")
-                        else tr("配置固定隧道 Token", "Configure tunnel token"),
-                    )
-                }
-            }
-        }
-
-        // ---- 固定隧道 Token 对话框
-        if (showTokenDialog) {
-            AlertDialog(
-                onDismissRequest = { showTokenDialog = false },
-                title = { Text(tr("固定域名隧道 Token", "Fixed-domain tunnel token")) },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            tr(
-                                "粘贴 Cloudflare 命名隧道的 token（创建隧道后获得）。当前固定地址：https://mcp.zxc123.asia",
-                                "Paste the Cloudflare named-tunnel token. Fixed URL: https://mcp.zxc123.asia",
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        OutlinedTextField(
-                            value = tokenInput,
-                            onValueChange = { tokenInput = it.trim() },
-                            label = { Text(tr("隧道 Token", "Tunnel token")) },
-                            singleLine = false,
-                            maxLines = 4,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = {
-                        AppSettings.set { it.copy(fixedTunnelToken = tokenInput.filterNot { c -> c.isWhitespace() }) }
-                        showTokenDialog = false
-                    }) { Text(tr("保存", "Save")) }
-                },
-                dismissButton = {
-                    Row {
-                        if (fixedToken.isNotBlank()) {
-                            TextButton(onClick = {
-                                AppSettings.set { it.copy(fixedTunnelToken = "") }
-                                showTokenDialog = false
-                            }) { Text(tr("清除", "Clear")) }
-                        }
-                        TextButton(onClick = { showTokenDialog = false }) { Text(tr("取消", "Cancel")) }
-                    }
-                },
-            )
-        }
-
         // ---- 接入配置示例
         SectionTitle(tr("接入配置示例", "Client config examples"))
         CodeCard(
@@ -409,7 +253,7 @@ fun McpScreen(vm: AppListViewModel) {
 {
   "mcpServers": {
     "android-apps": {
-      "url": "${configBase}/mcp$tokenSuffix"
+      "url": "${base ?: hostPlaceholder}/mcp$tokenSuffix"
     }
   }
 }
@@ -421,7 +265,7 @@ fun McpScreen(vm: AppListViewModel) {
 {
   "mcpServers": {
     "android-apps": {
-      "url": "${configBase}/sse$tokenSuffix"
+      "url": "${base ?: hostPlaceholder}/sse$tokenSuffix"
     }
   }
 }
@@ -454,7 +298,7 @@ fun McpScreen(vm: AppListViewModel) {
     }
 
     // ---- 二维码弹窗
-    val publicBase = tunnel.url ?: base
+    val publicBase = base
     if (showQr && publicBase != null) {
         val qrUrl = "$publicBase/mcp$tokenSuffix"
         val qr = remember(qrUrl) { com.miao.appmcp.util.QrCode.generate(qrUrl, 600) }

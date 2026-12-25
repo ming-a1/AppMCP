@@ -18,7 +18,6 @@ import com.miao.appmcp.mcp.McpProtocol
 import com.miao.appmcp.mcp.McpServer
 import com.miao.appmcp.mcp.McpTools
 import com.miao.appmcp.mcp.ServerIdentity
-import com.miao.appmcp.tunnel.TunnelManager
 import com.miao.appmcp.util.Net
 import com.miao.appmcp.util.LogStore
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -105,7 +104,6 @@ class McpService : Service() {
 
     override fun onDestroy() {
         val wasRunning = server?.isRunning() == true
-        TunnelManager.stop()
         server?.stop()
         server = null
         ServerBus.update { it.copy(running = false) }
