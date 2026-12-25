@@ -5,9 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -44,7 +42,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -54,14 +51,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
 import com.miao.appmcp.R
 import com.miao.appmcp.service.McpService
 import com.miao.appmcp.service.ServerBus
@@ -87,22 +81,6 @@ fun McpScreen(vm: AppListViewModel) {
         }
     }
     val notificationsEnabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
-
-    // 电池优化白名单状态（从系统设置返回时刷新）
-    val lifecycleOwner = LocalLifecycleOwner.current
-    var batteryOptIgnored by remember { mutableStateOf(true) }
-    DisposableEffect(lifecycleOwner) {
-        fun refreshBatteryOpt() {
-            val pm = context.getSystemService(PowerManager::class.java)
-            batteryOptIgnored = pm?.isIgnoringBatteryOptimizations(context.packageName) == true
-        }
-        refreshBatteryOpt()
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refreshBatteryOpt()
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
     val ip = state.lanIp
     val base = if (ip != null) "http://$ip:${state.port}" else null
@@ -261,55 +239,6 @@ fun McpScreen(vm: AppListViewModel) {
                             )
                         }
                     }) { Text(tr("去开启", "Enable")) }
-                }
-            }
-        }
-
-        // 息屏保活引导：未加入电池优化白名单时显示
-        if (state.running && !batteryOptIgnored) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
-            ) {
-                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            tr(
-                                "息屏后 MCP 可能被系统断网/清理：请允许 AppMCP 后台运行",
-                                "MCP may stop when the screen is off — allow AppMCP to run in background",
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                        Text(
-                            tr(
-                                "MIUI / HyperOS 还需：省电策略「无限制」+ 允许自启动",
-                                "On MIUI/HyperOS also set battery saver to No restrictions and allow auto-start",
-                            ),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onErrorContainer,
-                        )
-                    }
-                    TextButton(shape = SquareCornerShape, onClick = {
-                        val ok = runCatching {
-                            context.startActivity(
-                                Intent(
-                                    Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                                    Uri.parse("package:${context.packageName}"),
-                                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }.isSuccess
-                        if (!ok) {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.parse("package:${context.packageName}"),
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
-                            }
-                        }
-                    }) { Text(tr("去设置", "Settings")) }
                 }
             }
         }
