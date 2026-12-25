@@ -73,6 +73,9 @@ object TunnelManager {
     private const val CF_RETRY_DELAY_MS = 2000L
     private const val SSH_TIMEOUT_MS = 15_000
     private const val SSH_URL_WAIT_MS = 20_000L
+    private const val FIXED_MAX_ATTEMPTS = 3
+    private const val FIXED_RETRY_DELAY_MS = 3000L
+    private const val FIXED_HOST = "mcp.zxc123.asia"
     private val ANSI_REGEX = Regex("\u001B\\[[0-9;?]*[a-zA-Z]")
     private val CF_URL_REGEX = Regex("https://[a-z0-9-]+\\.trycloudflare\\.com")
 
@@ -108,6 +111,17 @@ object TunnelManager {
         _state.value = TunnelState(starting = true)
         watchJob?.cancel()
         watchJob = scope.launch {
+            // 0) 固定域名隧道（配置了 token 时优先，稳定不受 429 限流影响）
+            val fixedToken = com.miao.appmcp.util.AppSettings.state.value.fixedTunnelToken
+            if (fixedToken.isNotBlank()) {
+                val fixedOk = runCatching { tryFixed(ctx, fixedToken) }.getOrElse { e ->
+                    if (e is CancellationException) throw e
+                    LogStore.add("连接", "固定域名隧道异常", e.message ?: "未知错误", error = true)
+                    false
+                }
+                if (fixedOk) return@launch
+            }
+
             // 1) Cloudflare Quick Tunnel（被限流 429 时会快速失败）
             val cf = runCatching { tryCloudflare(ctx, port) }.getOrElse { e ->
                 if (e is CancellationException) throw e
@@ -158,6 +172,99 @@ object TunnelManager {
     }
 
     // ------------------------------------------------------------ Cloudflare
+
+    private suspend fun tryFixed(ctx: Context, token: String): Boolean {
+        val binary = File(ctx.applicationInfo.nativeLibraryDir, "libcloudflared.so")
+        if (!binary.exists()) return false
+        var lastOutput = ""
+        for (attempt in 1..FIXED_MAX_ATTEMPTS) {
+            var connected = false
+            var exitCode = -1
+            try {
+                val pb = ProcessBuilder(
+                    binary.absolutePath,
+                    "tunnel",
+                    "--no-autoupdate",
+                    "--edge-ip-version", "4",
+                    "run",
+                )
+                pb.environment().apply {
+                    put("HOME", ctx.filesDir.absolutePath)
+                    put("TMPDIR", ctx.cacheDir.absolutePath)
+                    // 用环境变量传 token，避免出现在 ps 进程列表里
+                    put("TUNNEL_TOKEN", token)
+                }
+                pb.redirectErrorStream(true)
+                val proc = pb.start()
+                process = proc
+                _state.update { it.copy(running = true, starting = true) }
+                if (attempt == 1) {
+                    LogStore.add("连接", "固定域名隧道启动中", "https://$FIXED_HOST → 127.0.0.1")
+                }
+                withContext(Dispatchers.IO) {
+                    proc.inputStream.bufferedReader().useLines { lines ->
+                        for (line in lines) {
+                            if (line.contains("Registered tunnel connection") && !connected) {
+                                connected = true
+                                _state.update {
+                                    it.copy(
+                                        url = "https://$FIXED_HOST",
+                                        starting = false,
+                                        error = null,
+                                        message = null,
+                                        provider = "固定域名 $FIXED_HOST",
+                                    )
+                                }
+                                LogStore.add("连接", "固定域名隧道已开启", "https://$FIXED_HOST")
+                            }
+                            if (line.isNotBlank()) lastOutput = line
+                        }
+                    }
+                }
+                exitCode = runCatching {
+                    proc.waitFor(1, TimeUnit.SECONDS)
+                    proc.exitValue()
+                }.getOrDefault(-1)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                lastOutput = e.message ?: "启动失败"
+            } finally {
+                process = null
+            }
+
+            if (connected) {
+                if (coroutineContext.isActive) {
+                    _state.update {
+                        it.copy(
+                            running = false,
+                            starting = false,
+                            url = null,
+                            message = null,
+                            error = "固定域名隧道已断开（code=$exitCode）",
+                        )
+                    }
+                }
+                return true
+            }
+            LogStore.add(
+                "连接", "固定域名隧道尝试 $attempt/$FIXED_MAX_ATTEMPTS 失败",
+                "code=$exitCode · ${lastOutput.take(300)}",
+                error = true,
+            )
+            if (attempt < FIXED_MAX_ATTEMPTS) {
+                _state.update {
+                    it.copy(
+                        starting = true,
+                        running = false,
+                        message = "固定隧道第 $attempt 次失败，3 秒后重试…",
+                    )
+                }
+                delay(FIXED_RETRY_DELAY_MS)
+            }
+        }
+        return false
+    }
 
     private suspend fun tryCloudflare(ctx: Context, port: Int): Boolean {
         val binary = File(ctx.applicationInfo.nativeLibraryDir, "libcloudflared.so")

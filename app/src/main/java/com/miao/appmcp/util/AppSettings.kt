@@ -10,6 +10,8 @@ data class SettingsState(
     val language: String = "system",    // system / zh / en
     val autoCheckUpdate: Boolean = true,
     val autoDownloadUpdate: Boolean = false,
+    /** Cloudflare 命名隧道 token（固定域名隧道，如 mcp.zxc123.asia）；空 = 未配置 */
+    val fixedTunnelToken: String = "",
 )
 
 /** 应用设置：SharedPreferences + StateFlow，供界面观察。 */
@@ -32,6 +34,7 @@ object AppSettings {
             language = p.getString("language", "system") ?: "system",
             autoCheckUpdate = p.getBoolean("auto_check_update", true),
             autoDownloadUpdate = p.getBoolean("auto_download_update", false),
+            fixedTunnelToken = p.getString("fixed_tunnel_token", "") ?: "",
         )
     }
 
@@ -45,6 +48,7 @@ object AppSettings {
             putString("language", newState.language)
             putBoolean("auto_check_update", newState.autoCheckUpdate)
             putBoolean("auto_download_update", newState.autoDownloadUpdate)
+            putString("fixed_tunnel_token", newState.fixedTunnelToken)
         }.apply()
     }
 

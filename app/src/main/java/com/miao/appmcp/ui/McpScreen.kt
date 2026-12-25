@@ -60,6 +60,7 @@ import com.miao.appmcp.R
 import com.miao.appmcp.service.McpService
 import com.miao.appmcp.service.ServerBus
 import com.miao.appmcp.tunnel.TunnelManager
+import com.miao.appmcp.util.AppSettings
 
 /** MCP 服务控制页（二维码接入 + 8 个工具说明 + 双语）。 */
 @Composable
@@ -68,6 +69,7 @@ fun McpScreen(vm: AppListViewModel) {
     val en = LocalEnglish.current
     val state by ServerBus.state.collectAsState()
     val tunnel by TunnelManager.state.collectAsState()
+    val appSettings by AppSettings.state.collectAsState()
     var port by remember { mutableStateOf(McpService.DEFAULT_PORT.toString()) }
     var token by remember { mutableStateOf("") }
     var showQr by remember { mutableStateOf(false) }
@@ -89,6 +91,9 @@ fun McpScreen(vm: AppListViewModel) {
     val hostPlaceholder = if (en) "http://PHONE_IP:8765" else "http://手机IP:8765"
     val tokenSuffix = if (token.isNotBlank()) "?token=$token" else ""
     val configBase = tunnel.url ?: base ?: hostPlaceholder
+    val fixedToken = appSettings.fixedTunnelToken
+    var showTokenDialog by remember { mutableStateOf(false) }
+    var tokenInput by remember { mutableStateOf("") }
 
     Column(
         Modifier
@@ -266,12 +271,14 @@ fun McpScreen(vm: AppListViewModel) {
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            tr("临时公网隧道", "Temporary public tunnel"),
+                            if (fixedToken.isNotBlank()) tr("固定域名隧道", "Fixed-domain tunnel")
+                            else tr("临时公网隧道", "Temporary public tunnel"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            tr("Cloudflare Quick Tunnel · 关闭后地址失效", "Cloudflare Quick Tunnel · URL expires when off"),
+                            if (fixedToken.isNotBlank()) tr("mcp.zxc123.asia · 稳定不失效", "mcp.zxc123.asia · stable")
+                            else tr("Cloudflare Quick Tunnel · 关闭后地址失效", "Cloudflare Quick Tunnel · URL expires when off"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -318,10 +325,75 @@ fun McpScreen(vm: AppListViewModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    UrlCard(tr("公网 MCP 地址（临时）", "Public MCP URL (temporary)"), "$pub/mcp$tokenSuffix")
-                    UrlCard(tr("公网 SSE 地址（临时）", "Public SSE URL (temporary)"), "$pub/sse$tokenSuffix")
+                    UrlCard(
+                        if (fixedToken.isNotBlank()) tr("公网 MCP 地址（固定）", "Public MCP URL (fixed)")
+                        else tr("公网 MCP 地址（临时）", "Public MCP URL (temporary)"),
+                        "$pub/mcp$tokenSuffix",
+                    )
+                    UrlCard(
+                        if (fixedToken.isNotBlank()) tr("公网 SSE 地址（固定）", "Public SSE URL (fixed)")
+                        else tr("公网 SSE 地址（临时）", "Public SSE URL (temporary)"),
+                        "$pub/sse$tokenSuffix",
+                    )
+                }
+                TextButton(
+                    onClick = {
+                        tokenInput = fixedToken
+                        showTokenDialog = true
+                    },
+                    modifier = Modifier.align(Alignment.End),
+                ) {
+                    Text(
+                        if (fixedToken.isNotBlank()) tr("更换 / 清除固定隧道 Token", "Change / clear tunnel token")
+                        else tr("使用固定域名（防限流）", "Use fixed domain (no rate limit)"),
+                    )
                 }
             }
+        }
+
+        // ---- 固定隧道 Token 对话框
+        if (showTokenDialog) {
+            AlertDialog(
+                onDismissRequest = { showTokenDialog = false },
+                title = { Text(tr("固定域名隧道 Token", "Fixed-domain tunnel token")) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            tr(
+                                "粘贴 Cloudflare 命名隧道的 token（创建隧道后获得）。当前固定地址：https://mcp.zxc123.asia",
+                                "Paste the Cloudflare named-tunnel token. Fixed URL: https://mcp.zxc123.asia",
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = tokenInput,
+                            onValueChange = { tokenInput = it.trim() },
+                            label = { Text(tr("隧道 Token", "Tunnel token")) },
+                            singleLine = false,
+                            maxLines = 4,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        AppSettings.set { it.copy(fixedTunnelToken = tokenInput.trim()) }
+                        showTokenDialog = false
+                    }) { Text(tr("保存", "Save")) }
+                },
+                dismissButton = {
+                    Row {
+                        if (fixedToken.isNotBlank()) {
+                            TextButton(onClick = {
+                                AppSettings.set { it.copy(fixedTunnelToken = "") }
+                                showTokenDialog = false
+                            }) { Text(tr("清除", "Clear")) }
+                        }
+                        TextButton(onClick = { showTokenDialog = false }) { Text(tr("取消", "Cancel")) }
+                    }
+                },
+            )
         }
 
         // ---- 接入配置示例
