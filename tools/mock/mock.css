@@ -1,0 +1,89 @@
+/* AppMCP 预览图模板：模拟当前 Compose Material3 界面（390x844 @2x 截图） */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 390px; height: 844px; overflow: hidden; }
+body {
+  font-family: "Noto Sans CJK SC", "Noto Sans SC", "Segoe UI", sans-serif;
+  background: #FEF7FF;
+  color: #1D1B20;
+  -webkit-font-smoothing: antialiased;
+}
+.screen { width: 390px; height: 844px; display: flex; flex-direction: column; position: relative; background: #FEF7FF; }
+
+/* 状态栏 */
+.statusbar { height: 30px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 600; flex: none; }
+.statusbar .right { display: flex; gap: 6px; align-items: center; font-size: 11px; }
+
+/* 底部导航 */
+.bnav { flex: none; height: 78px; background: #F3EDF7; display: flex; padding: 8px 0 0; }
+.bnav .item { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.bnav .pill { width: 62px; height: 30px; border-radius: 15px; display: flex; align-items: center; justify-content: center; }
+.bnav .item.sel .pill { background: #E8DEF8; }
+.bnav svg { width: 22px; height: 22px; fill: #49454F; }
+.bnav .item.sel svg { fill: #1D192B; }
+.bnav .label { font-size: 11px; color: #49454F; }
+.bnav .item.sel .label { color: #1D192B; font-weight: 600; }
+
+.content { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+
+/* ===== 应用列表页 ===== */
+.search { margin: 8px 16px; height: 56px; border: 1px solid #79747E; border-radius: 12px; display: flex; align-items: center; gap: 10px; padding: 0 14px; color: #49454F; font-size: 15px; flex: none; }
+.search svg { width: 22px; height: 22px; fill: #49454F; flex: none; }
+.chips-row { display: flex; align-items: center; justify-content: space-between; padding: 0 16px; margin-top: 4px; flex: none; }
+.chips { display: flex; gap: 8px; }
+.chip { height: 34px; padding: 0 14px; border: 1px solid #79747E; border-radius: 9px; display: flex; align-items: center; font-size: 13.5px; color: #1D1B20; }
+.chip.sel { background: #E8DEF8; border-color: transparent; color: #1D192B; }
+.refresh svg { width: 24px; height: 24px; fill: #1D1B20; }
+.summary { margin: 12px 16px 4px; background: #EADDFF; border-radius: 14px; padding: 16px; display: flex; align-items: center; gap: 12px; flex: none; }
+.summary svg { width: 26px; height: 26px; fill: #21005D; flex: none; }
+.summary .title { font-size: 16px; font-weight: 700; color: #21005D; }
+.summary .sub { font-size: 11.5px; color: #21005D; line-height: 1.45; margin-top: 3px; opacity: .92; }
+.applist { flex: 1; overflow: hidden; }
+.row { padding: 10px 20px 8px; }
+.row .top { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.row .name { font-size: 16px; font-weight: 500; color: #1D1B20; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .size { font-size: 14px; font-weight: 600; color: #6750A4; white-space: nowrap; }
+.row .mid { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 2px; }
+.row .pkg { font-size: 11px; color: #49454F; font-family: "DejaVu Sans Mono", ui-monospace, monospace; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row .ver { font-size: 10.5px; color: #49454F; white-space: nowrap; }
+.row .bar { margin-top: 6px; height: 4px; background: #E8DEF8; border-radius: 2px; overflow: hidden; }
+.row .bar i { display: block; height: 100%; background: #6750A4; border-radius: 2px; }
+
+/* ===== MCP 服务页 ===== */
+.mcp-content { flex: 1; overflow: hidden; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.status-card { background: #EADDFF; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 4px; flex: none; }
+.st-row { display: flex; align-items: center; gap: 8px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; background: #6750A4; }
+.st-title { font-size: 16px; font-weight: 600; color: #21005D; }
+.st-line { font-size: 13.5px; color: #21005D; }
+.mono { font-family: "DejaVu Sans Mono", ui-monospace, monospace; }
+.btn-row { display: flex; gap: 8px; flex: none; }
+.btn { flex: 1; height: 42px; border-radius: 21px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; }
+.btn.primary { background: #6750A4; color: #fff; opacity: .38; }
+.btn.outlined { border: 1px solid #79747E; color: #B3261E; }
+.url-card { background: #F3EDF7; border-radius: 12px; padding: 10px 8px 10px 16px; display: flex; align-items: center; justify-content: space-between; flex: none; }
+.url-card .lbl { font-size: 11.5px; color: #49454F; }
+.url-card .url { font-size: 13px; font-family: "DejaVu Sans Mono", ui-monospace, monospace; font-weight: 500; color: #1D1B20; }
+.url-card svg { width: 22px; height: 22px; fill: #49454F; flex: none; margin: 0 6px; }
+.sec { font-size: 13px; font-weight: 600; color: #6750A4; flex: none; }
+.hr { height: 1px; background: #CAC4D0; margin-top: -8px; flex: none; }
+.code-card { background: #F3EDF7; border-radius: 12px; padding: 16px; flex: none; }
+.code-card .lbl { font-size: 11.5px; color: #49454F; margin-bottom: 6px; }
+.code { background: #E7E0EC; border-radius: 8px; padding: 12px; font-family: "DejaVu Sans Mono", ui-monospace, monospace; font-size: 10.5px; line-height: 1.55; color: #1D1B20; white-space: pre; overflow: hidden; }
+.tools-card { background: #F3EDF7; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px; flex: none; }
+.tool { font-size: 12.5px; display: flex; gap: 10px; align-items: baseline; }
+.tool b { font-family: "DejaVu Sans Mono", ui-monospace, monospace; font-weight: 600; color: #6750A4; font-size: 12px; white-space: nowrap; }
+.tool span { color: #1D1B20; }
+
+/* ===== 日志页 ===== */
+.log-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; flex: none; }
+.log-head .title { font-size: 16px; font-weight: 600; }
+.log-head .sub { font-size: 11.5px; color: #49454F; margin-top: 2px; }
+.clear-btn { display: flex; align-items: center; gap: 4px; color: #6750A4; font-size: 13px; font-weight: 500; padding: 8px 2px 8px 12px; }
+.clear-btn svg { width: 20px; height: 20px; fill: #6750A4; }
+.logs { flex: 1; overflow: hidden; padding: 4px 16px; display: flex; flex-direction: column; gap: 8px; }
+.log { background: #F3EDF7; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 4px; flex: none; }
+.log-top { display: flex; align-items: center; gap: 8px; }
+.cat { font-size: 10px; line-height: 1; padding: 3px 6px; border-radius: 4px; background: #EADDFF; color: #21005D; font-weight: 600; }
+.time { font-size: 10.5px; color: #49454F; }
+.ltitle { font-size: 13.5px; font-weight: 600; color: #1D1B20; }
+.ldetail { font-size: 11px; color: #49454F; white-space: pre-wrap; word-break: break-all; line-height: 1.45; }

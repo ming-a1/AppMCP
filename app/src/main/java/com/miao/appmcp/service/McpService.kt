@@ -1,0 +1,177 @@
+package com.miao.appmcp.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.os.IBinder
+import androidx.core.app.NotificationCompat
+import com.miao.appmcp.MainActivity
+import com.miao.appmcp.R
+import com.miao.appmcp.data.AppRepository
+import com.miao.appmcp.mcp.AuthGuard
+import com.miao.appmcp.mcp.McpProtocol
+import com.miao.appmcp.mcp.McpServer
+import com.miao.appmcp.mcp.McpTools
+import com.miao.appmcp.mcp.ServerIdentity
+import com.miao.appmcp.util.Net
+import com.miao.appmcp.util.LogStore
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+/** 服务器运行状态总线：UI 直接观察，避免复杂的绑定通信。 */
+object ServerBus {
+    data class State(
+        val running: Boolean = false,
+        val port: Int = 8765,
+        val token: String = "",
+        val lanIp: String? = null,
+    )
+
+    private val _state = MutableStateFlow(State())
+    val state: StateFlow<State> = _state
+
+    fun update(transform: (State) -> State) {
+        _state.value = transform(_state.value)
+    }
+}
+
+/**
+ * 前台服务：承载 MCP 服务器，保证应用退到后台后 AI 客户端仍可连接。
+ */
+class McpService : Service() {
+
+    private var server: McpServer? = null
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            else -> {
+                val port = intent?.getIntExtra(EXTRA_PORT, DEFAULT_PORT) ?: DEFAULT_PORT
+                val token = intent?.getStringExtra(EXTRA_TOKEN).orEmpty()
+                startForegroundWithNotification(port)
+                startServer(port, token)
+                return START_STICKY
+            }
+        }
+    }
+
+    private fun startServer(port: Int, token: String) {
+        if (server?.isRunning() == true) return
+        LogStore.init(applicationContext)
+        val repository = AppRepository(applicationContext)
+        val registry = McpTools.build(repository)
+        // 从包管理读取真实版本号，避免和 build.gradle.kts 脱节
+        val appVersion = runCatching {
+            packageManager.getPackageInfo(packageName, 0).versionName
+        }.getOrNull() ?: "1.1.0"
+        val protocol = McpProtocol(
+            serverInfo = ServerIdentity(name = "android-app-mcp", version = appVersion),
+            registry = registry,
+        )
+        val guard = AuthGuard(token)
+        val newServer = McpServer(port, protocol, guard)
+        runCatching {
+            // 端口占用预检：被占用时直接抛出，避免后台线程静默失败
+            java.net.ServerSocket(port).use { }
+            newServer.start()
+        }
+            .onSuccess {
+                server = newServer
+                ServerBus.update {
+                    it.copy(running = true, port = port, token = token, lanIp = Net.lanIp())
+                }
+                updateNotification(port)
+                LogStore.add(
+                    "服务", "MCP 服务器已启动",
+                    "http://${Net.lanIp() ?: "0.0.0.0"}:$port · 工具 4 个",
+                )
+            }
+            .onFailure {
+                ServerBus.update { state -> state.copy(running = false) }
+                LogStore.add("服务", "MCP 服务器启动失败", "端口 $port 可能被占用", error = true)
+            }
+    }
+
+    override fun onDestroy() {
+        val wasRunning = server?.isRunning() == true
+        server?.stop()
+        server = null
+        ServerBus.update { it.copy(running = false) }
+        if (wasRunning) LogStore.add("服务", "MCP 服务器已停止")
+        super.onDestroy()
+    }
+
+    // ------------------------------------------------------------ notification
+
+    private fun startForegroundWithNotification(port: Int) {
+        val nm = getSystemService(NotificationManager::class.java)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL_ID, getString(R.string.notif_channel_name), NotificationManager.IMPORTANCE_LOW),
+            )
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIFY_ID, buildNotification(port), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        } else {
+            startForeground(NOTIFY_ID, buildNotification(port))
+        }
+    }
+
+    private fun updateNotification(port: Int) {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.notify(NOTIFY_ID, buildNotification(port))
+    }
+
+    private fun buildNotification(port: Int): Notification {
+        val tapIntent = PendingIntent.getActivity(
+            this, 0,
+            Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val ip = ServerBus.state.value.lanIp ?: Net.lanIp() ?: "…"
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle(getString(R.string.notif_title))
+            .setContentText(getString(R.string.notif_text, "http://$ip:$port/mcp"))
+            .setContentIntent(tapIntent)
+            .setOngoing(true)
+            .build()
+    }
+
+    companion object {
+        const val DEFAULT_PORT = 8765
+        const val CHANNEL_ID = "mcp_server"
+        const val NOTIFY_ID = 1001
+        const val ACTION_STOP = "com.miao.appmcp.STOP"
+        const val EXTRA_PORT = "port"
+        const val EXTRA_TOKEN = "token"
+
+        /** 启动服务（自动请求前台权限由调用方处理）。 */
+        fun start(context: Context, port: Int, token: String) {
+            val intent = Intent(context, McpService::class.java)
+                .putExtra(EXTRA_PORT, port)
+                .putExtra(EXTRA_TOKEN, token)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+        }
+
+        fun stop(context: Context) {
+            context.startService(
+                Intent(context, McpService::class.java).setAction(ACTION_STOP),
+            )
+        }
+    }
+}

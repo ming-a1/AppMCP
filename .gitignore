@@ -1,0 +1,21 @@
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+# 本地临时产物（公开仓库仅保留 releases/AppMCP-release.apk）
+/*.apk
+/*.aab
+/*.zip
+/web/
+/icon-preview.png
+# 签名材料：只在私有仓库保存
+/keystore/
+*.jks
+*.keystore
+signing.properties

@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="mock.css" />
+</head>
+<body>
+<div class="screen">
+  <div class="statusbar"><span>10:45</span><span class="right">5G
+    <svg width="22" height="12" viewBox="0 0 24 12"><rect x="1" y="1" width="19" height="10" rx="2" fill="none" stroke="#1D1B20" stroke-width="1.5"/><rect x="3" y="3" width="14" height="6" rx="1" fill="#1D1B20"/></svg>
+  </span></div>
+  <div class="log-head">
+    <div>
+      <div class="title">操作日志</div>
+      <div class="sub">6 条记录 · MCP 调用 / 连接 / 服务状态 / 扫描</div>
+    </div>
+    <div class="clear-btn">
+      <svg viewBox="0 0 24 24"><path d="M15 16h4v2h-4zm0-8h7v2h-7zm0 4h6v2h-6zM3 18c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V8H3v10zM5 4h7V2H5c-1.1 0-2 .9-2 2v2h2V4z"/></svg>
+      <span>清空</span>
+    </div>
+  </div>
+  <div class="logs">
+    <div class="log">
+      <div class="log-top"><span class="cat">调用</span><span class="time">12-25 10:45:12</span></div>
+      <div class="ltitle">tools/call · app_list</div>
+      <div class="ldetail">参数：{"filter":"user","sort":"size","limit":10}
+结果：{"total":187,"returned":10,"apps":[{"appName":"QQ","totalSizeHuman":"55.61 GB",…
+耗时：842 ms</div>
+    </div>
+    <div class="log">
+      <div class="log-top"><span class="cat">连接</span><span class="time">12-25 10:45:10</span></div>
+      <div class="ltitle">MCP 初始化</div>
+      <div class="ldetail">客户端：claude-desktop 0.9.0</div>
+    </div>
+    <div class="log">
+      <div class="log-top"><span class="cat">调用</span><span class="time">12-25 10:45:09</span></div>
+      <div class="ltitle">tools/call · storage_overview</div>
+      <div class="ldetail">参数：{"top_n":5}
+结果：{"totalApps":506,"userApps":187,"grandTotalHuman":"550.41 GB",…
+耗时：12 ms</div>
+    </div>
+    <div class="log">
+      <div class="log-top"><span class="cat">服务</span><span class="time">12-25 10:44:58</span></div>
+      <div class="ltitle">MCP 服务器已启动</div>
+      <div class="ldetail">http://10.0.133.228:8765 · 工具 4 个</div>
+    </div>
+    <div class="log">
+      <div class="log-top"><span class="cat">连接</span><span class="time">12-25 10:44:55</span></div>
+      <div class="ltitle">SSE 客户端已连接</div>
+      <div class="ldetail">session a1b2c3d4e5f6</div>
+    </div>
+    <div class="log">
+      <div class="log-top"><span class="cat">扫描</span><span class="time">12-25 10:44:40</span></div>
+      <div class="ltitle">应用列表已刷新</div>
+      <div class="ldetail">共 506 个应用（用户 187 / 系统 319）</div>
+    </div>
+  </div>
+  <nav class="bnav">
+    <div class="item"><span class="pill"><svg viewBox="0 0 24 24"><path d="M4 8h4V4H4v4zm6 12h4v-4h-4v4zm-6 0h4v-4H4v4zm0-6h4v-4H4v4zm6 0h4v-4h-4v4zm6-10v4h4V4h-4zm-6 4h4V4h-4v4zm6 6h4v-4h-4v4zm0 6h4v-4h-4v4z"/></svg></span><span class="label">应用</span></div>
+    <div class="item"><span class="pill"><svg viewBox="0 0 24 24"><path d="M20 13H4c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1h16c.55 0 1-.45 1-1v-4c0-.55-.45-1-1-1zM7 18.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM20 5H4c-.55 0-1 .45-1 1v4c0 .55.45 1 1 1h16c.55 0 1-.45 1-1V6c0-.55-.45-1-1-1zM7 10.5c-.83 0-1.5-.67-1.5-1.5S6.17 7.5 7 7.5s1.5.67 1.5 1.5S7.83 10.5 7 10.5z"/></svg></span><span class="label">MCP 服务</span></div>
+    <div class="item sel"><span class="pill"><svg viewBox="0 0 24 24"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg></span><span class="label">日志</span></div>
+  </nav>
+</div>
+</body>
+</html>
