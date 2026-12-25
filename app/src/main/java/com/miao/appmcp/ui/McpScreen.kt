@@ -253,7 +253,7 @@ fun McpScreen(vm: AppListViewModel) {
             UrlCard(tr("健康检查", "Health check"), "$base/health")
         }
 
-        // ---- 临时公网隧道
+        // ---- 固定域名隧道
         Card(Modifier.fillMaxWidth()) {
             Column(
                 Modifier
@@ -271,14 +271,12 @@ fun McpScreen(vm: AppListViewModel) {
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text(
-                            if (fixedToken.isNotBlank()) tr("固定域名隧道", "Fixed-domain tunnel")
-                            else tr("临时公网隧道", "Temporary public tunnel"),
+                            tr("固定域名隧道", "Fixed-domain tunnel"),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
-                            if (fixedToken.isNotBlank()) tr("mcp.zxc123.asia · 稳定不失效", "mcp.zxc123.asia · stable")
-                            else tr("Cloudflare Quick Tunnel · 关闭后地址失效", "Cloudflare Quick Tunnel · URL expires when off"),
+                            tr("mcp.zxc123.asia · 稳定不失效", "mcp.zxc123.asia · stable"),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -288,7 +286,7 @@ fun McpScreen(vm: AppListViewModel) {
                         onCheckedChange = { on ->
                             if (on) TunnelManager.start(context, state.port) else TunnelManager.stop()
                         },
-                        enabled = state.running && TunnelManager.isSupported(),
+                        enabled = state.running && TunnelManager.isSupported() && fixedToken.isNotBlank(),
                     )
                 }
                 if (!TunnelManager.isSupported()) {
@@ -297,18 +295,33 @@ fun McpScreen(vm: AppListViewModel) {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                     )
-                } else if (!state.running) {
+                } else if (fixedToken.isBlank()) {
                     Text(
-                        tr("先启动服务器，再打开此开关生成公网地址", "Start the server first, then turn this on"),
+                        tr("先配置隧道 Token（点下方按钮粘贴），再打开开关", "Configure a tunnel token first (button below), then turn this on"),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (!state.running) {
+                    Text(
+                        tr("先启动服务器，再打开此开关", "Start the server first, then turn this on"),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else if (state.port != TunnelManager.ingressPort()) {
+                    Text(
+                        tr(
+                            "固定隧道转发目标是 127.0.0.1:${TunnelManager.ingressPort()}，请把服务器端口改为 ${TunnelManager.ingressPort()}（当前 ${state.port}）",
+                            "The fixed tunnel forwards to 127.0.0.1:${TunnelManager.ingressPort()} — set the server port to ${TunnelManager.ingressPort()} (now ${state.port})",
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
                     )
                 }
                 if (tunnel.starting) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                         Spacer(Modifier.width(8.dp))
-                        Text(tr("正在创建临时隧道…", "Creating tunnel…"), style = MaterialTheme.typography.bodySmall)
+                        Text(tr("正在连接固定域名隧道…", "Connecting fixed tunnel…"), style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 tunnel.error?.let {
@@ -325,16 +338,8 @@ fun McpScreen(vm: AppListViewModel) {
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    UrlCard(
-                        if (fixedToken.isNotBlank()) tr("公网 MCP 地址（固定）", "Public MCP URL (fixed)")
-                        else tr("公网 MCP 地址（临时）", "Public MCP URL (temporary)"),
-                        "$pub/mcp$tokenSuffix",
-                    )
-                    UrlCard(
-                        if (fixedToken.isNotBlank()) tr("公网 SSE 地址（固定）", "Public SSE URL (fixed)")
-                        else tr("公网 SSE 地址（临时）", "Public SSE URL (temporary)"),
-                        "$pub/sse$tokenSuffix",
-                    )
+                    UrlCard(tr("公网 MCP 地址", "Public MCP URL"), "$pub/mcp$tokenSuffix")
+                    UrlCard(tr("公网 SSE 地址", "Public SSE URL"), "$pub/sse$tokenSuffix")
                 }
                 TextButton(
                     onClick = {
@@ -345,7 +350,7 @@ fun McpScreen(vm: AppListViewModel) {
                 ) {
                     Text(
                         if (fixedToken.isNotBlank()) tr("更换 / 清除固定隧道 Token", "Change / clear tunnel token")
-                        else tr("使用固定域名（防限流）", "Use fixed domain (no rate limit)"),
+                        else tr("配置固定隧道 Token", "Configure tunnel token"),
                     )
                 }
             }
@@ -378,7 +383,7 @@ fun McpScreen(vm: AppListViewModel) {
                 },
                 confirmButton = {
                     TextButton(onClick = {
-                        AppSettings.set { it.copy(fixedTunnelToken = tokenInput.trim()) }
+                        AppSettings.set { it.copy(fixedTunnelToken = tokenInput.filterNot { c -> c.isWhitespace() }) }
                         showTokenDialog = false
                     }) { Text(tr("保存", "Save")) }
                 },
